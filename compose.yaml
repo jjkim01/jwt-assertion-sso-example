@@ -1,0 +1,100 @@
+# 로컬 실행용이다. Docker는 포트를 기본으로 모든 네트워크(0.0.0.0)에 열므로 호스트 포트를 127.0.0.1에만 묶는다.
+# 브라우저는 *.localhost 주소로 접속하고(브라우저가 127.0.0.1로 풀어 준다), 컨테이너끼리는 서비스 이름으로 접속한다.
+# 비밀번호와 클라이언트 비밀값은 로컬 예제용 고정값이다.
+name: jwt-assertion-sso-example
+
+x-company-portal: &company-portal
+  build:
+    context: .
+    args:
+      MODULE: company-portal
+  depends_on:
+    - books-sso
+
+services:
+  mysql:
+    image: mysql:9.7
+    ports:
+      - "127.0.0.1:3306:3306"
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    configs:
+      - source: mysql-init
+        target: /docker-entrypoint-initdb.d/init.sql
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      # 초기화 스크립트가 도는 동안에는 TCP 접속을 받지 않으므로, 응답하면 두 데이터베이스가 준비된 것이다
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  books-sso:
+    build:
+      context: .
+      args:
+        MODULE: books-sso
+    ports:
+      - "127.0.0.1:9000:9000"
+    environment:
+      BOOKS_SSO_DB_URL: jdbc:mysql://mysql:3306/books_sso
+      # iss는 설정 파일의 https://company-a.example 그대로 두고, JWKS는 실제로 접속되는 서비스 이름 주소로 받는다
+      COMPANY_A_JWKS_URI: http://company-a:8081/.well-known/jwks.json
+      COMPANY_B_JWKS_URI: http://company-b:8082/.well-known/jwks.json
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  books-service:
+    build:
+      context: .
+      args:
+        MODULE: books-service
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      BOOKS_SERVICE_DB_URL: jdbc:mysql://mysql:3306/books_service
+      # 브라우저는 issuer(http://sso.localhost:9000)로 보내고, 토큰과 JWKS는 서비스 이름으로 받는다
+      BOOKS_SSO_INTERNAL_URL: http://books-sso:9000
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  company-a:
+    <<: *company-portal
+    ports:
+      - "127.0.0.1:8081:8081"
+    environment:
+      SPRING_PROFILES_ACTIVE: company-a
+      BOOKS_SSO_INTERNAL_URL: http://books-sso:9000
+      SIGNING_KEY_PATH: /application/data/company-a.json
+    volumes:
+      - company-a-key:/application/data
+
+  company-b:
+    <<: *company-portal
+    ports:
+      - "127.0.0.1:8082:8082"
+    environment:
+      SPRING_PROFILES_ACTIVE: company-b
+      BOOKS_SSO_INTERNAL_URL: http://books-sso:9000
+      SIGNING_KEY_PATH: /application/data/company-b.json
+    volumes:
+      - company-b-key:/application/data
+
+configs:
+  mysql-init:
+    content: |
+      CREATE DATABASE books_sso;
+      CREATE USER 'books_sso'@'%' IDENTIFIED BY 'books_sso';
+      GRANT ALL PRIVILEGES ON books_sso.* TO 'books_sso'@'%';
+      CREATE DATABASE books_service;
+      CREATE USER 'books_service'@'%' IDENTIFIED BY 'books_service';
+      GRANT ALL PRIVILEGES ON books_service.* TO 'books_service'@'%';
+
+volumes:
+  mysql-data:
+  company-a-key:
+  company-b-key:
