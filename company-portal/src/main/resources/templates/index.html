@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="utf-8">
+<title th:text="${company.displayName}">복지 포털</title>
+<style>
+body { font-family: system-ui, sans-serif; max-width: 640px; margin: 48px auto; padding: 0 16px; color: #1f2328; }
+table { border-collapse: collapse; }
+th, td { border: 1px solid #d0d7de; padding: 6px 12px; text-align: left; }
+a.button, button { display: inline-block; padding: 10px 16px; border: 0; border-radius: 6px; background: #1f6feb; color: #fff; text-decoration: none; font-size: 15px; cursor: pointer; }
+form.logout button { background: #6e7781; }
+</style>
+</head>
+<body>
+<h1 th:text="${company.displayName}">복지 포털</h1>
+
+<div th:if="${employee == null}">
+	<p>테스트 직원으로 로그인해 주세요.</p>
+	<table>
+		<tr><th>직원 ID</th><th>비밀번호</th><th>이름</th></tr>
+		<tr th:each="e : ${company.employees}">
+			<td th:text="${e.id}">E1024</td><td th:text="${e.password}">password</td><td th:text="${e.name}">홍길동</td>
+		</tr>
+	</table>
+	<p><a class="button" href="/login">로그인</a></p>
+</div>
+
+<div th:if="${employee != null}">
+	<p><strong th:text="${employee.name}">홍길동</strong>님(<span th:text="${employee.id}">E1024</span>), 안녕하세요.</p>
+	<p><a class="button" th:href="${booksUrl}">전자책 바로가기</a></p>
+	<form class="logout" method="post" th:action="@{/logout}"><button type="submit">로그아웃</button></form>
+</div>
+</body>
+</html>

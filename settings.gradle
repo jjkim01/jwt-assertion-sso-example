@@ -1,1 +1,3 @@
 rootProject.name = 'jwt-assertion-sso-example'
+
+include 'company-portal'
