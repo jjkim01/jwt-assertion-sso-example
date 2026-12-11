@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="utf-8">
+<title>약관 동의 - 전자책 서비스</title>
+<style>
+body { font-family: system-ui, sans-serif; max-width: 640px; margin: 48px auto; padding: 0 16px; color: #1f2328; }
+label { display: block; margin: 12px 0; }
+.error { color: #cf222e; }
+button { padding: 10px 16px; border: 0; border-radius: 6px; background: #1f6feb; color: #fff; font-size: 15px; cursor: pointer; }
+</style>
+</head>
+<body>
+<h1>전자책 서비스에 처음 오셨습니다</h1>
+<p><strong th:text="${name}">홍길동</strong>님, 서비스를 쓰기 전에 약관을 확인해 주세요. 이 동의는 처음 한 번만 받습니다.</p>
+<p class="error" th:if="${error}" th:text="${error}">오류</p>
+<form method="post" th:action="@{/consent}">
+	<label><input type="checkbox" name="terms" value="true"> (필수) 서비스 이용 약관과 개인정보 처리에 동의합니다.</label>
+	<label><input type="checkbox" name="marketing" value="true"> (선택) 새 책과 이벤트 소식을 받겠습니다.</label>
+	<button type="submit">동의하고 시작하기</button>
+</form>
+</body>
+</html>

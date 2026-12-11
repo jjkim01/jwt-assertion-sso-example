@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="utf-8">
+<title>전자책 서비스</title>
+<style>
+body { font-family: system-ui, sans-serif; max-width: 640px; margin: 48px auto; padding: 0 16px; color: #1f2328; }
+li { padding: 6px 0; }
+</style>
+</head>
+<body>
+<h1>전자책 서비스</h1>
+<p><strong th:text="${name}">홍길동</strong>님, 환영합니다. (<span th:text="${company}">company-a</span> 복지 혜택)</p>
+<h2>내 서재</h2>
+<ul>
+	<li th:each="book : ${books}" th:text="${book}">운수 좋은 날</li>
+</ul>
+</body>
+</html>
