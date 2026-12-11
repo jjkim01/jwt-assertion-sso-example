@@ -1,0 +1,15 @@
+# 한글 값(회사, 직원 이름)이 있어 UTF-8로 읽히는 YAML로 둔다. .properties는 ISO-8859-1로 읽힌다
+server:
+  port: 8082
+company-portal:
+  code: company-b
+  display-name: Company B 복지 포털
+  issuer: https://company-b.example
+  signing-key:
+    path: ${SIGNING_KEY_PATH:build/keys/company-b.json}
+    kid: company-b-2026-12
+  # company-a와 같은 직원 ID를 두어, 회사가 다르면 다른 계정이 되는 것을 확인할 수 있게 한다
+  employees:
+    - id: E1024
+      password: password
+      name: 이몽룡

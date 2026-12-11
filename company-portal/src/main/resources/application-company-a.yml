@@ -1,0 +1,17 @@
+# 한글 값(회사, 직원 이름)이 있어 UTF-8로 읽히는 YAML로 둔다. .properties는 ISO-8859-1로 읽힌다
+server:
+  port: 8081
+company-portal:
+  code: company-a
+  display-name: Company A 복지 포털
+  issuer: https://company-a.example
+  signing-key:
+    path: ${SIGNING_KEY_PATH:build/keys/company-a.json}
+    kid: company-a-2026-12
+  employees:
+    - id: E1024
+      password: password
+      name: 홍길동
+    - id: E2048
+      password: password
+      name: 성춘향
