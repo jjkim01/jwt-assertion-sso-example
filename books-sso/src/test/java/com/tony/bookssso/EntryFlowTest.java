@@ -77,7 +77,7 @@ class EntryFlowTest extends IntegrationTest {
 
 		MvcResult result = mvc.perform(get(entryUrl).cookie(new Cookie("SSO_NONCE", assertion.nonce())))
 				.andExpect(status().isFound())
-				.andExpect(redirectedUrl("http://books.localhost:8080"))
+				.andExpect(redirectedUrl("http://books.localhost:8080/oauth2/authorization/books-sso"))
 				.andReturn();
 
 		SsoPrincipal principal = loggedIn(result);

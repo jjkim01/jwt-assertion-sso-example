@@ -59,7 +59,7 @@ class EntryController {
 
 	private final SsoAccountStore accounts;
 
-	private final URI serviceUrl;
+	private final URI serviceLoginUrl;
 
 	private final boolean secureCookie;
 
@@ -72,7 +72,7 @@ class EntryController {
 		this.companies = companies;
 		this.tickets = tickets;
 		this.accounts = accounts;
-		this.serviceUrl = properties.serviceUrl();
+		this.serviceLoginUrl = properties.serviceLoginUrl();
 		this.secureCookie = "https".equals(properties.publicUrl().getScheme());
 		this.clock = clock;
 	}
@@ -110,7 +110,9 @@ class EntryController {
 		}
 		String accountId = accounts.findOrCreate(entry.companyCode(), entry.issuer(), entry.subject());
 		logIn(new SsoPrincipal(accountId, entry.companyCode(), entry.name()), request, response);
-		return ResponseEntity.status(HttpStatus.FOUND).location(serviceUrl).build();
+		// books-service 첫 화면이 아니라 OIDC 로그인 시작 주소로 보낸다. books-service에 앞 사람의 세션이 남아 있어도
+		// 방금 들어온 직원으로 다시 로그인한다
+		return ResponseEntity.status(HttpStatus.FOUND).location(serviceLoginUrl).build();
 	}
 
 	private void logIn(SsoPrincipal principal, HttpServletRequest request, HttpServletResponse response) {

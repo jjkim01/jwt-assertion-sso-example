@@ -7,11 +7,11 @@ import java.util.Map;
 
 /**
  * @param publicUrl 브라우저가 여는 books-sso 주소. 진입 주소와 JWT의 aud가 이 주소를 기준으로 한다
- * @param serviceUrl 로그인을 마친 직원을 보낼 books-service 주소
+ * @param serviceLoginUrl 진입을 마친 직원을 보낼 books-service의 OIDC 로그인 시작 주소
  * @param companies 회사 코드별 등록 정보
  */
 @ConfigurationProperties("books-sso")
-public record BooksSsoProperties(URI publicUrl, URI serviceUrl, Map<String, Company> companies) {
+public record BooksSsoProperties(URI publicUrl, URI serviceLoginUrl, Map<String, Company> companies) {
 
 	public String assertionAudience() {
 		return publicUrl + "/sso/assertion";
