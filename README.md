@@ -58,7 +58,7 @@ sequenceDiagram
 {
   "iss": "https://company-a.example",
   "sub": "E1024",
-  "aud": "https://sso.books.example/sso/assertion",
+  "aud": "http://sso.localhost:9000/sso/assertion",
   "exp": 1765400060,
   "jti": "5f0c2e1a-...",
   "nonce": "b81f...",
@@ -91,7 +91,7 @@ sequenceDiagram
 
    키를 바꿀 때는 새 키를 `keys` 배열에 함께 올려 두면, `books-sso`가 `kid`로 맞는 키를 골라 검증합니다.
 
-2. "전자책 바로가기" 버튼을 `https://sso.books.example/sso/start?company=<회사 코드>`로 연결합니다.
+2. "전자책 바로가기" 버튼을 `http://sso.localhost:9000/sso/start?company=<회사 코드>`로 연결합니다.
 3. `/sso/issue`에서 `nonce`를 받으면 위 예시와 같은 JWT를 서명해 보내고, 응답으로 받은 진입 주소로 직원을 보냅니다.
 
 ## 시작하기
@@ -100,12 +100,36 @@ sequenceDiagram
 docker compose up -d --build
 ```
 
-실행한 뒤 http://company-a.localhost:8081 에서 테스트 직원으로 로그인하고 "전자책 바로가기"를 누릅니다. 테스트 계정은 `company-portal` 첫 화면에 표시됩니다. 같은 방법으로 company-b 포털에서도 들어갈 수 있습니다.
+실행한 뒤 http://company-a.localhost:8081 에서 테스트 직원으로 로그인하고 "전자책 바로가기"를 누릅니다. 테스트 계정은 `company-portal` 첫 화면에 표시됩니다. 같은 방법으로 http://company-b.localhost:8082 포털에서도 들어갈 수 있습니다.
+
+| 구성 요소 | 브라우저 주소 | Docker Compose 안 주소 |
+| :--- | :--- | :--- |
+| `company-portal` (company-a) | http://company-a.localhost:8081 | `http://company-a:8081` |
+| `company-portal` (company-b) | http://company-b.localhost:8082 | `http://company-b:8082` |
+| `books-sso` | http://sso.localhost:9000 | `http://books-sso:9000` |
+| `books-service` | http://books.localhost:8080 | `http://books-service:8080` |
+| MySQL | `127.0.0.1:3306` | `mysql:3306` |
+
+- 브라우저가 쓰는 주소와 서버끼리 쓰는 주소를 나눴습니다. 진입 주소, JWT의 `aud`, OIDC issuer는 브라우저 주소를 쓰고, JWT 전송, JWKS 조회, 토큰 교환은 Compose 안에서 서비스 이름으로 접속합니다.
+- `books-sso`는 회사 코드, `iss`, JWKS 주소를 한 묶음으로 등록합니다. `iss`는 `https://company-a.example`처럼 회사를 가리키는 이름이라 고정하고, JWKS 주소는 `books-sso`가 실제로 접속하는 주소(Compose 안에서는 `http://company-a:8081/.well-known/jwks.json`)를 씁니다.
+- 쿠키는 포트를 구분하지 않아, 모두 `localhost`로 띄우면 세 서비스의 세션 쿠키가 서로 덮어씁니다. 그래서 서비스마다 `*.localhost` 이름을 따로 줬습니다. Chrome, Edge, Firefox는 `*.localhost`를 127.0.0.1로 풀어 주고, 풀리지 않는 환경에서는 `/etc/hosts`에 이 이름들을 127.0.0.1로 추가합니다.
+
+### 개발할 때 (앱은 직접 실행)
+
+```bash
+docker compose up --wait mysql
+./gradlew :books-sso:bootRun
+./gradlew :books-service:bootRun
+./gradlew :company-portal:bootRun --args='--spring.profiles.active=company-a'
+./gradlew :company-portal:bootRun --args='--spring.profiles.active=company-b'
+```
+
+`bootRun` 명령은 터미널을 하나씩 열어 실행합니다. 서버끼리는 `localhost`와 각 포트로 접속합니다.
 
 ## 테스트
 
 ```bash
-./gradlew test
+./gradlew test   # Testcontainers로 MySQL을 띄우므로 Docker가 필요합니다
 ```
 
 알고리즘 변조, 등록되지 않은 회사, 다른 서비스용 JWT, 만료, 재사용, 다른 회사 행세, 로그인 CSRF가 각각 막히는지 확인하는 테스트와, 처음 들어온 직원의 자동 가입과 동의 흐름을 확인하는 테스트로 나뉩니다.
