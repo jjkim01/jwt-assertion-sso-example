@@ -11,7 +11,7 @@ public class TestcontainersConfiguration {
 	@Bean
 	@ServiceConnection
 	MySQLContainer mysqlContainer() {
-		return new MySQLContainer("mysql:9.7.4");
+		return new MySQLContainer("mysql:9.7");
 	}
 
 }
