@@ -1,0 +1,118 @@
+# JWT Assertion SSO Example
+
+JWT Assertion 기반 SSO를 공개 표준에 맞게 직접 구현한 예제 프로젝트입니다.
+
+**가상 상황**: 어느 회사가 직원 복지로 외부 전자책 서비스를 계약했습니다. 직원은 회사 복지 포털에 로그인한 상태에서 버튼 하나로 전자책 서비스에 바로 들어가야 하고, 전자책 서비스에 따로 가입하거나 다시 로그인하지 않아야 합니다. 등장하는 회사, 포털, 전자책 서비스는 모두 이 상황을 위해 만든 예시입니다.
+
+직원 정보를 가진 고객사의 개발 공수는 줄이고, 필요한 검증은 전자책 서비스 쪽에서 공개 표준에 맞게 구현했습니다.
+
+(실행 화면 추가 예정)
+
+개발 과정과 설계 판단은 블로그 글(작성 예정)에 정리합니다.
+
+## 주요 기술
+
+Java 21, Spring Boot 4, Spring Security 7, Spring Authorization Server, MySQL
+
+## 이름 규칙
+
+이 README에서는 구성 요소를 아래 이름으로 부르며, 각 이름 옆에는 SSO 아키텍처에서 일반적으로 사용하는 역할 명칭을 적었습니다.
+
+- **`company-portal`**: 직원 계정과 로그인을 관리하는 고객사 포털로, 로그인한 직원의 정보를 서명된 JWT로 보냅니다. 예제에서는 같은 코드를 설정만 바꿔 company-a, company-b 두 회사로 띄웁니다. (IdP, Identity Provider)
+- **`books-sso`**: 고객사 포털이 보낸 JWT를 검증하고 전자책 서비스 로그인으로 이어 주는 중간 인증 서버입니다. (Identity Broker)
+- **`books-service`**: 직원이 실제로 쓰는 전자책 서비스로, `books-sso`를 거쳐 표준 OIDC로 로그인합니다.
+
+## 주요 구현
+
+Spring Authorization Server는 OAuth 2.0과 OIDC의 기본 흐름을 제공하지만, 외부에서 서명한 JWT를 받아 로그인으로 이어 주는 [jwt-bearer 방식](https://www.rfc-editor.org/rfc/rfc7523)은 기본으로 제공하지 않습니다. 어떤 발급자를 신뢰할지, JWT의 `sub`를 어느 사용자와 연결할지는 서비스마다 다르기 때문에, 이 검증은 `books-sso`에서 직접 구현했습니다. 회사 구분과 진입 주소도 함께 구현했고, 서명 검증과 OIDC 로그인은 Spring 기능을 그대로 씁니다.
+
+- **서명 검증된 JWT 기반 신원 확인**: 직원이 누구인지는 서명 검증을 통과한 JWT의 `sub`(직원 ID)로만 판단합니다. 서명 알고리즘은 미리 정한 것만 받아, 알고리즘을 바꿔 검증을 피하려는 JWT를 거부합니다.
+- **`aud`, `exp`, `jti` 검증으로 오용과 재전송 차단**: `aud`(이 JWT를 받을 곳), `exp`(만료 시각), `jti`(JWT마다 다른 고유 값)를 확인합니다. 다른 곳으로 가야 할 JWT, 만료된 JWT, 이미 한 번 쓴 JWT는 거부합니다.
+- **발급자와 서명 키 바인딩**: JWT의 `iss`(발급한 회사)로 회사를 찾고, 그 회사에 등록된 공개키로만 서명을 확인합니다. 그래서 한 회사가 다른 회사 이름으로 JWT를 보내도 통과하지 못합니다.
+- **`nonce`로 로그인 CSRF 방지**: 로그인 CSRF는 공격자가 다른 사람의 브라우저를 공격자 계정으로 로그인시키는 공격입니다. `books-sso`가 흐름을 시작할 때 브라우저에 일회용 값(`nonce`)을 심고, 진입 주소를 열 때 JWT에 담겨 온 값과 같은지 확인합니다.
+- **서버 간 토큰 교환**: JWT와 액세스 토큰은 서버끼리만 주고받고, 브라우저에는 한 번만 쓸 수 있는 진입 주소만 넘깁니다. 그래서 토큰이 주소창이나 브라우저 기록에 남지 않습니다. 받은 토큰은 `books-service` 서버에만 두고, 브라우저와는 HttpOnly 세션 쿠키를 쓰는 세션 기반 로그인으로 이어집니다.
+- **최초 로그인 시 자동 계정 생성(JIT 프로비저닝)**: 직원 명단을 미리 받지 않고, 직원이 처음 들어올 때 `iss`와 `sub`를 묶어 계정을 만듭니다. 개인정보 처리 동의는 회사가 대신할 수 없어서, 이때 `books-service`가 직원에게 약관과 마케팅 동의를 한 번 받습니다.
+
+## 아키텍처
+
+```mermaid
+sequenceDiagram
+  participant U as 직원 브라우저
+  participant P as IdP<br/>company-portal
+  participant S as Identity Broker<br/>books-sso
+  participant B as 서비스<br/>books-service
+  U->>S: 1. 바로가기 클릭 (/sso/start)
+  S-->>U: 2. nonce를 브라우저에 심고 company-portal로 보냄
+  U->>P: 3. nonce를 들고 company-portal의 /sso/issue로 이동
+  P->>S: 4. 서명한 JWT를 /sso/assertion으로 전송 (서버 간)
+  S-->>P: 5. 1회용 진입 주소 응답
+  P-->>U: 6. 진입 주소로 이동
+  U->>S: 7. 진입 주소 열기 (브라우저의 nonce와 대조)
+  S-->>U: 8. 로그인 후 books-service로 보냄
+  B->>S: 9. 표준 OIDC 로그인 (화면 없이 완료)
+```
+
+`company-portal`이 `/sso/assertion`으로 보내는 JWT는 아래와 같습니다.
+
+```json
+{
+  "iss": "https://company-a.example",
+  "sub": "E1024",
+  "aud": "https://sso.books.example/sso/assertion",
+  "exp": 1765400060,
+  "jti": "5f0c2e1a-...",
+  "nonce": "b81f...",
+  "name": "홍길동"
+}
+```
+
+`sub`에는 바뀌지 않는 직원 ID를, `exp`에는 60초 이내의 만료 시각을, `jti`에는 JWT마다 새로운 값을 넣습니다.
+
+## 연동하는 고객사가 할 일
+
+`company-portal` 쪽에서 준비할 것은 아래 세 가지입니다. 예제의 `company-portal`은 이 과정을 이미 구현해 두었습니다.
+
+1. RSA 키 쌍을 만들고 공개키를 JWKS 주소로 공개합니다. 형식은 OIDC 공급자들이 서명 공개키를 공개할 때 쓰는 것과 같은 [RFC 7517](https://www.rfc-editor.org/rfc/rfc7517) JWK Set입니다. 예제에서는 `http://company-a.localhost:8081/.well-known/jwks.json`이 아래처럼 응답합니다.
+
+   ```jsonc
+   {
+     "keys": [
+       {
+         "kty": "RSA",               // 키 종류. RSA 외에 EC, OKP 등
+         "kid": "company-a-2026-12", // 키 식별자, JWT 헤더의 kid와 맞춤
+         "use": "sig",               // sig는 서명 검증용, enc는 암호화용
+         "alg": "RS256",             // 서명 알고리즘. RS256 외에 ES256, EdDSA 등
+         "n": "...",                 // RSA 공개키 모듈러스
+         "e": "AQAB"                 // RSA 공개 지수, AQAB는 65537을 Base64URL로 적은 값(사실상 표준값)
+       }
+     ]
+   }
+   ```
+
+   키를 바꿀 때는 새 키를 `keys` 배열에 함께 올려 두면, `books-sso`가 `kid`로 맞는 키를 골라 검증합니다.
+
+2. "전자책 바로가기" 버튼을 `https://sso.books.example/sso/start?company=<회사 코드>`로 연결합니다.
+3. `/sso/issue`에서 `nonce`를 받으면 위 예시와 같은 JWT를 서명해 보내고, 응답으로 받은 진입 주소로 직원을 보냅니다.
+
+## 시작하기
+
+```bash
+docker compose up -d --build
+```
+
+실행한 뒤 http://company-a.localhost:8081 에서 테스트 직원으로 로그인하고 "전자책 바로가기"를 누릅니다. 테스트 계정은 `company-portal` 첫 화면에 표시됩니다. 같은 방법으로 company-b 포털에서도 들어갈 수 있습니다.
+
+## 테스트
+
+```bash
+./gradlew test
+```
+
+알고리즘 변조, 등록되지 않은 회사, 다른 서비스용 JWT, 만료, 재사용, 다른 회사 행세, 로그인 CSRF가 각각 막히는지 확인하는 테스트와, 처음 들어온 직원의 자동 가입과 동의 흐름을 확인하는 테스트로 나뉩니다.
+
+## 참고
+
+- RFC 7519 JSON Web Token
+- RFC 7523 JWT Profile for OAuth 2.0 Client Authentication and Authorization Grants
+- RFC 8725 JSON Web Token Best Current Practices
+- NIST SP 800-63C-4 Digital Identity Guidelines: Federation and Assertions (2025년 7월)
