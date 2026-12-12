@@ -1,6 +1,8 @@
 # 로컬 실행용이다. Docker는 포트를 기본으로 모든 네트워크(0.0.0.0)에 열므로 호스트 포트를 127.0.0.1에만 묶는다.
 # 브라우저는 *.localhost 주소로 접속하고(브라우저가 127.0.0.1로 풀어 준다), 컨테이너끼리는 서비스 이름으로 접속한다.
 # 비밀번호와 클라이언트 비밀값은 로컬 예제용 고정값이다.
+# 시연 서비스(sso-demo)가 브라우저 역할을 하므로, 브라우저 주소(*.localhost)를 네트워크 별칭으로 각 서비스에 붙인다.
+# 서버 간 요청(JWT 전달, 토큰 교환)은 시연 화면에 보이도록 sso-demo의 중계 주소를 거쳐 books-sso로 간다.
 name: jwt-assertion-sso-example
 
 x-company-portal: &company-portal
@@ -38,6 +40,9 @@ services:
         MODULE: books-sso
     ports:
       - "127.0.0.1:9000:9000"
+    networks:
+      default:
+        aliases: [sso.localhost]
     environment:
       BOOKS_SSO_DB_URL: jdbc:mysql://mysql:3306/books_sso
       # iss는 설정 파일의 https://company-a.example 그대로 두고, JWKS는 실제로 접속되는 서비스 이름 주소로 받는다
@@ -54,10 +59,13 @@ services:
         MODULE: books-service
     ports:
       - "127.0.0.1:8080:8080"
+    networks:
+      default:
+        aliases: [books.localhost]
     environment:
       BOOKS_SERVICE_DB_URL: jdbc:mysql://mysql:3306/books_service
-      # 브라우저는 issuer(http://sso.localhost:9000)로 보내고, 토큰과 JWKS는 서비스 이름으로 받는다
-      BOOKS_SSO_INTERNAL_URL: http://books-sso:9000
+      # 브라우저는 issuer(http://sso.localhost:9000)로 보내고, 토큰과 JWKS는 내부 주소(시연 서비스의 중계)로 받는다
+      BOOKS_SSO_INTERNAL_URL: http://sso-demo:8000/relay/books-service
     depends_on:
       mysql:
         condition: service_healthy
@@ -66,9 +74,12 @@ services:
     <<: *company-portal
     ports:
       - "127.0.0.1:8081:8081"
+    networks:
+      default:
+        aliases: [company-a.localhost]
     environment:
       SPRING_PROFILES_ACTIVE: company-a
-      BOOKS_SSO_INTERNAL_URL: http://books-sso:9000
+      BOOKS_SSO_INTERNAL_URL: http://sso-demo:8000/relay/company-a
       SIGNING_KEY_PATH: /application/data/company-a.json
     volumes:
       - company-a-key:/application/data
@@ -77,12 +88,35 @@ services:
     <<: *company-portal
     ports:
       - "127.0.0.1:8082:8082"
+    networks:
+      default:
+        aliases: [company-b.localhost]
     environment:
       SPRING_PROFILES_ACTIVE: company-b
-      BOOKS_SSO_INTERNAL_URL: http://books-sso:9000
+      BOOKS_SSO_INTERNAL_URL: http://sso-demo:8000/relay/company-b
       SIGNING_KEY_PATH: /application/data/company-b.json
     volumes:
       - company-b-key:/application/data
+
+  sso-demo:
+    build:
+      context: .
+      args:
+        MODULE: sso-demo
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      BOOKS_SSO_INTERNAL_URL: http://books-sso:9000
+      # 잘못 만든 JWT를 포털 키로 서명해 보내 보는 시연에만 쓴다. 읽기 전용으로 붙인다
+      COMPANY_A_KEY_PATH: /keys/company-a/company-a.json
+      COMPANY_B_KEY_PATH: /keys/company-b/company-b.json
+    volumes:
+      - company-a-key:/keys/company-a:ro
+      - company-b-key:/keys/company-b:ro
+    # 키 볼륨은 포털이 먼저 붙여야 포털 사용자 소유로 만들어진다
+    depends_on:
+      - company-a
+      - company-b
 
 configs:
   mysql-init:
