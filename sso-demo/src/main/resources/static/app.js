@@ -87,7 +87,7 @@ const ATTACKS = {
   },
 };
 
-const S = { portals: null, portalError: null, run: null, data: {}, failed: null, cur: -1, state: 'idle', next: null, busy: false, error: null, attacks: {} };
+const S = { portals: null, portalError: null, run: null, data: {}, failed: null, cur: -1, state: 'idle', next: null, busy: false, error: null, attacks: {}, tab: 'ex', flash: null, practiceOpen: false };
 
 /* ---------- 도우미 ---------- */
 const $ = (sel) => document.querySelector(sel);
@@ -190,7 +190,7 @@ async function begin(portal, employee) {
 }
 
 function reset() {
-  S.run = null; S.data = {}; S.failed = null; S.cur = -1; S.state = 'idle'; S.next = null; S.error = null; S.attacks = {};
+  S.run = null; S.data = {}; S.failed = null; S.cur = -1; S.state = 'idle'; S.next = null; S.error = null; S.attacks = {}; S.practiceOpen = false;
 }
 
 function adopt(view) {
@@ -324,11 +324,12 @@ function bodyHtml(text) {
   return `<pre class="body">${esc(shown)}</pre>`;
 }
 
-function headersHtml(headers, focus) {
+function headersHtml(headers, focus, flash) {
   if (!headers.length) return '';
   const rows = headers.map((h) => {
-    const hl = focus.some((f) => f.h.toLowerCase() === h.name.toLowerCase() && (!f.has || h.value.includes(f.has)));
-    return `<tr class="${hl ? 'hl' : ''}"><td>${esc(h.name)}:</td><td>${esc(h.value)}</td></tr>`;
+    const match = (f) => f.h && f.h.toLowerCase() === h.name.toLowerCase() && (!f.has || h.value.includes(f.has));
+    const cls = flash && match(flash) ? 'hl flash' : focus.some(match) ? 'hl' : '';
+    return `<tr class="${cls}"><td>${esc(h.name)}:</td><td>${esc(h.value)}</td></tr>`;
   }).join('');
   return `<table class="hdrs mono">${rows}</table>`;
 }
@@ -339,12 +340,12 @@ function exchangeHtml(ex, opt = {}) {
   const server = SERVER_ACTORS.has(ex.actor);
   const target = u.pathname + u.search;
   const reqPart = `<div class="msg"><h4>보낸 요청</h4><div class="line mono">${esc(ex.method)} ${esc(target)} HTTP/1.1</div>
-      ${headersHtml(ex.requestHeaders, focus)}${bodyHtml(ex.requestBody)}</div>`;
+      ${headersHtml(ex.requestHeaders, focus, opt.flash)}${bodyHtml(ex.requestBody)}</div>`;
   const reqCollapsed = `<div class="msg"><details><summary>보낸 요청: ${esc(ex.method)} ${esc(short(target, 70))}</summary>
-      <div class="line mono">${esc(ex.method)} ${esc(target)} HTTP/1.1</div>${headersHtml(ex.requestHeaders, focus)}${bodyHtml(ex.requestBody)}</details></div>`;
+      <div class="line mono">${esc(ex.method)} ${esc(target)} HTTP/1.1</div>${headersHtml(ex.requestHeaders, focus, opt.flash)}${bodyHtml(ex.requestBody)}</details></div>`;
   const sc = Math.floor(ex.status / 100);
   const resPart = `<div class="msg"><h4>받은 응답</h4><div class="line mono">HTTP/1.1 <span class="status s${sc}">${ex.status}</span> ${esc(REASONS[ex.status] || '')}</div>
-      ${headersHtml(ex.responseHeaders, focus)}${bodyHtml(ex.responseBody)}</div>`;
+      ${headersHtml(ex.responseHeaders, focus, opt.flash)}${bodyHtml(ex.responseBody)}</div>`;
   const resLater = `<div class="msg muted">응답은 ${esc(opt.laterStep || '')} 단계에서 봅니다. 그 사이에 서버 간 요청이 먼저 오갑니다.</div>`;
   return `<div class="ex ${server ? 's2s' : ''}">
     <div class="ex-head"><b>${esc(ACTORS[ex.actor] || ex.actor)}</b><span class="arrow">→</span><b>${esc(hostLabel(ex.url))}</b>
@@ -392,126 +393,141 @@ function jarHtml(cookies, prev) {
     <p class="muted">쿠키는 호스트마다 따로 저장되고, Path가 맞는 요청에만 실립니다. 토큰은 쿠키에 없습니다.</p></div>`;
 }
 
-/* ---------- 단계마다 확인할 것 ---------- */
+/* ---------- 단계마다 꼭 읽을 것 ---------- */
+/* 한 줄 요약. 단계 화면에서 가장 먼저, 가장 크게 보인다 */
+const KEYS = {
+  login: '포털 로그인이 SSO의 출발점입니다. 포털이 직원을 알아야 그 직원의 JWT를 서명해 줄 수 있습니다.',
+  start: 'books-sso가 1회용 nonce를 만들어, 브라우저 쿠키와 포털로 가는 주소에 같은 값을 넣습니다.',
+  issue: '브라우저가 nonce를 들고 포털로 가고, 포털은 세션으로 로그인한 직원을 확인합니다.',
+  assertion: '포털 서버가 서명한 JWT를 브라우저를 거치지 않고 books-sso에 직접 보냅니다.',
+  toEntry: '브라우저가 받는 것은 토큰이 아니라 60초 동안 한 번만 쓰는 진입 주소뿐입니다.',
+  enter: '진입 주소를 연 브라우저가 흐름을 시작한 바로 그 브라우저인지 nonce로 확인합니다.',
+  oidcStart: '여기부터는 표준 OIDC입니다. books-service가 books-sso에 로그인을 요청합니다.',
+  authorize: 'books-sso는 앞에서 로그인된 직원에게 화면 없이 바로 인가 코드를 줍니다.',
+  callback: '인가 코드가 브라우저를 거쳐 books-service로 전달됩니다.',
+  token: '인가 코드를 토큰으로 바꾸는 일은 서버끼리만 합니다. 토큰은 브라우저로 가지 않습니다.',
+  session: '로그인이 끝났습니다. 브라우저에는 세션 쿠키만 남고, 토큰은 서버에 있습니다.',
+  home: '로그인한 직원으로 서비스 첫 화면을 엽니다.',
+  consent: '개인정보 처리 동의는 회사가 대신할 수 없어 처음 들어온 직원에게 직접 받습니다.',
+};
+
+/*
+ * 확인 포인트. 문장에는 값을 넣지 않고, 근거가 되는 데이터는 ref로 오른쪽 참고 패널을 가리킨다.
+ * ref: { tab: 'ex' | 'jwt' | 'jar', h: 강조할 헤더 이름, has: 헤더 값에 들어 있어야 할 글자 }
+ */
 function checks(id) {
   const d = S.data[id];
   const ex = d.exchanges[0];
   const out = [];
-  const ok = (cond, text, badText) => out.push({ cls: cond ? 'ok' : 'bad', text: cond ? text : (badText || text) });
-  const info = (text) => out.push({ cls: 'info', text });
+  const ok = (cond, text, ref, badText) => out.push({ cls: cond ? 'ok' : 'bad', text: cond ? text : (badText || text), ref });
+  const info = (text, ref) => out.push({ cls: 'info', text, ref });
   const startEx = S.data.start?.exchanges[0];
   const startNonce = startEx ? param(locOf(startEx), 'nonce') : null;
+  const oidcLoc = locOf(S.data.oidcStart?.exchanges[0]) || '';
   switch (id) {
     case 'login': {
       const [form, post] = d.exchanges;
       const before = cookieValue(setCookie(form, 'JSESSIONID'), 'JSESSIONID');
       const after = cookieValue(setCookie(post, 'JSESSIONID'), 'JSESSIONID');
-      info('로그인 양식의 <code>_csrf</code> 값과 사번·비밀번호를 함께 보냅니다(POST /login).');
-      if (before && after) ok(before !== after, `로그인하면 포털의 <code>JSESSIONID</code>가 새 값으로 바뀝니다 (${esc(short(before, 8))} → ${esc(short(after, 8))}). 로그인 전 세션 ID를 이어 쓰지 않습니다(세션 고정 방지).`);
-      info(`포털 첫 화면의 "전자책 바로가기"는 <code>${esc(S.run.startUrl)}</code>입니다. 다음 단계에서 이 주소를 엽니다.`);
+      info('로그인 양식의 CSRF 토큰과 사번·비밀번호를 함께 보냅니다.', { tab: 'ex', h: 'Content-Type' });
+      if (before && after) ok(before !== after, '로그인하면 포털 세션 ID가 새 값으로 바뀝니다. 로그인 전 세션 ID를 이어 쓰지 않습니다(세션 고정 방지).', { tab: 'ex', h: 'Set-Cookie', has: 'JSESSIONID' });
+      info('포털 첫 화면의 "전자책 바로가기"를 다음 단계에서 엽니다.');
       break;
     }
     case 'start': {
       const nonce = param(locOf(ex), 'nonce');
       const cookie = cookieValue(setCookie(ex, 'SSO_NONCE'), 'SSO_NONCE');
-      ok(nonce && nonce === cookie, `Location의 <code>nonce</code>와 <code>SSO_NONCE</code> 쿠키에 같은 값이 들어 있습니다: <code>${esc(short(nonce, 16))}</code>`, 'nonce 값이 쿠키와 주소에 같이 들어 있지 않습니다.');
-      info('쿠키는 <code>Path=/sso/enter</code>, <code>HttpOnly</code>입니다. 진입 주소를 열 때만 실리고, 페이지 스크립트로는 읽을 수 없습니다.');
-      info(`Location은 회사 코드(<code>${esc(S.run.portal)}</code>)로 미리 등록해 둔 포털의 /sso/issue입니다.`);
+      ok(nonce && nonce === cookie, '포털로 가는 주소의 nonce와 SSO_NONCE 쿠키 값이 같습니다.', { tab: 'ex', h: 'Set-Cookie', has: 'SSO_NONCE' }, 'nonce가 쿠키와 주소에 같이 들어 있지 않습니다.');
+      info('이 쿠키는 진입 주소(/sso/enter)를 열 때만 실리고, 페이지 스크립트로는 읽을 수 없습니다.', { tab: 'jar' });
+      info('회사 코드로 미리 등록해 둔 포털 주소로만 보냅니다.', { tab: 'ex', h: 'Location' });
       break;
     }
     case 'issue': {
       const cookie = reqHeader(ex, 'Cookie') || '';
-      ok(!cookie.includes('SSO_NONCE'), '<code>SSO_NONCE</code> 쿠키는 이 요청에 실리지 않습니다. books-sso의 쿠키이고 Path도 /sso/enter라서입니다.');
-      ok(cookie.includes('JSESSIONID'), '포털 세션 쿠키(<code>JSESSIONID</code>)로 포털이 로그인한 직원을 알아봅니다.');
-      info('nonce는 주소(<code>?nonce=</code>)로 포털에 전해지고, 포털은 이 값을 JWT에 그대로 넣습니다.');
+      ok(!cookie.includes('SSO_NONCE'), 'SSO_NONCE 쿠키는 이 요청에 실리지 않습니다. books-sso의 쿠키이고 Path도 다르기 때문입니다.', { tab: 'ex', h: 'Cookie' });
+      ok(cookie.includes('JSESSIONID'), '포털은 세션 쿠키로 로그인한 직원을 알아봅니다.', { tab: 'ex', h: 'Cookie' });
+      info('포털은 응답하기 전에 서버끼리 JWT를 먼저 보냅니다. 다음 단계에서 봅니다.');
       break;
     }
     case 'assertion': {
       const s = d.exchanges.find((e) => e.url.endsWith('/sso/assertion'));
       const t = tokenOf('assertion', 'assertion');
       if (t) {
-        ok(t.claims.nonce === startNonce, `JWT의 <code>nonce</code>가 2단계(로그인 시작)에서 만든 값과 같습니다: <code>${esc(short(t.claims.nonce, 16))}</code>`);
-        info(`<code>iss</code> ${esc(t.claims.iss)}로 회사를 찾고, 그 회사 JWKS에서 <code>kid</code> ${esc(t.header.kid)} 키로 ${esc(t.header.alg)} 서명을 확인합니다.`);
-        info(`<code>aud</code>는 books-sso의 /sso/assertion, <code>sub</code>는 사번 ${esc(t.claims.sub)}입니다.`);
-        ok(t.claims.exp - t.claims.iat <= 60, `유효 시간은 ${t.claims.exp - t.claims.iat}초입니다(books-sso는 60초 넘는 JWT를 받지 않습니다). <code>jti</code>는 JWT마다 새 값입니다.`);
+        ok(t.claims.nonce === startNonce, 'JWT에 담긴 nonce가 2단계에서 만든 값과 같습니다.', { tab: 'jwt' });
+        info('books-sso는 iss로 회사를 찾고, 그 회사가 공개한 키로만 서명을 확인합니다.', { tab: 'jwt' });
+        ok(t.claims.exp - t.claims.iat <= 60, 'JWT의 유효 시간이 60초 이하입니다. jti는 JWT마다 새 값입니다.', { tab: 'jwt' });
       }
       if (s) {
         const entry = (() => { try { return JSON.parse(s.responseBody).entry_url; } catch { return null; } })();
-        ok(s.status === 200 && entry, '검증을 통과해 1회용 진입 주소(<code>entry_url</code>)를 받았습니다.', `거절되었습니다: ${esc(s.responseBody)}`);
+        ok(s.status === 200 && entry, '검증을 통과해 1회용 진입 주소를 받았습니다.', { tab: 'ex' }, 'books-sso가 JWT를 거절했습니다.');
       }
-      info('아래에서 이 JWT를 고쳐 보내 보며 각 검증이 실제로 막는지 확인할 수 있습니다.');
       break;
     }
     case 'toEntry': {
       const loc = locOf(ex) || '';
       if (ex.status === 302) {
-        ok(loc.includes('/sso/enter?ticket='), `Location은 books-sso의 진입 주소이고 <code>ticket</code> 하나만 붙어 있습니다: <code>${esc(short(param(loc, 'ticket'), 16))}</code>`);
-        ok(!loc.includes('eyJ'), 'JWT는 브라우저로 오지 않습니다. 주소창과 브라우저 기록에는 1회용 ticket만 남습니다.');
+        ok(loc.includes('/sso/enter?ticket='), '브라우저를 books-sso의 진입 주소로 보냅니다. 주소에는 ticket 하나만 붙어 있습니다.', { tab: 'ex', h: 'Location' });
+        ok(!loc.includes('eyJ'), 'JWT는 브라우저로 오지 않아, 주소창과 브라우저 기록에 토큰이 남지 않습니다.', { tab: 'ex', h: 'Location' });
       }
       break;
     }
     case 'enter': {
       const cookie = reqHeader(ex, 'Cookie') || '';
-      ok(cookie.includes('SSO_NONCE='), `브라우저가 <code>SSO_NONCE</code> 쿠키를 함께 보냅니다(Path가 /sso/enter라 이 요청에만 실림).`);
-      ok((setCookie(ex, 'SSO_NONCE') || '').includes('Max-Age=0'), '응답에서 <code>SSO_NONCE</code>를 바로 지웁니다(Max-Age=0). nonce가 맞든 틀리든 다시 쓸 수 없습니다.');
-      if (ex.status === 302) {
-        ok(!!setCookie(ex, 'JSESSIONID'), 'nonce가 맞아 계정을 찾거나 만들고, books-sso 로그인 세션(<code>JSESSIONID</code>)을 만들었습니다.');
-        info(`books-service의 OIDC 로그인 시작 주소(<code>${esc(pathOf(locOf(ex)))}</code>)로 보냅니다. books-service에 앞사람 세션이 남아 있어도 방금 들어온 직원으로 다시 로그인하게 하려는 것입니다.`);
-      }
+      ok(cookie.includes('SSO_NONCE='), '브라우저가 SSO_NONCE 쿠키를 함께 보냅니다.', { tab: 'ex', h: 'Cookie' });
+      if (ex.status === 302) ok(!!setCookie(ex, 'JSESSIONID'), 'nonce가 맞아 계정을 찾거나 만들고 books-sso 로그인 세션을 만들었습니다.', { tab: 'ex', h: 'Set-Cookie', has: 'JSESSIONID' });
+      ok((setCookie(ex, 'SSO_NONCE') || '').includes('Max-Age=0'), 'SSO_NONCE는 바로 지웁니다. nonce가 맞든 틀리든 다시 쓸 수 없습니다.', { tab: 'ex', h: 'Set-Cookie', has: 'SSO_NONCE' });
+      if (ex.status === 302) info('이어서 books-service의 로그인 시작 주소로 보냅니다.', { tab: 'ex', h: 'Location' });
       break;
     }
     case 'oidcStart': {
       const loc = locOf(ex) || '';
-      info(`<code>response_type=${esc(param(loc, 'response_type'))}</code>, <code>client_id=${esc(param(loc, 'client_id'))}</code>, <code>scope=${esc(param(loc, 'scope'))}</code>`);
-      info(`<code>state</code> ${esc(short(param(loc, 'state'), 12))}: 돌아온 응답이 내가 보낸 요청의 것인지 확인하는 값(CSRF 방지)`);
-      info(`<code>nonce</code> ${esc(short(param(loc, 'nonce'), 12))}: ID 토큰에 그대로 담겨 와야 하는 값(토큰 재사용 방지). 2단계의 nonce와는 다른 값입니다.`);
-      ok(param(loc, 'code_challenge_method') === 'S256', '<code>code_challenge</code>(S256)로 PKCE를 씁니다. 인가 코드를 가로채도 code_verifier 없이는 토큰으로 바꿀 수 없습니다.');
+      info('state는 돌아온 응답이 내가 보낸 요청의 것인지 확인하는 값입니다(CSRF 방지).', { tab: 'ex', h: 'Location' });
+      info('nonce는 ID 토큰에 그대로 담겨 와야 하는 값입니다. 2단계의 nonce와는 다른 값입니다.', { tab: 'ex', h: 'Location' });
+      ok(param(loc, 'code_challenge_method') === 'S256', 'PKCE(S256)를 씁니다. 인가 코드를 가로채도 code_verifier 없이는 토큰으로 바꿀 수 없습니다.', { tab: 'ex', h: 'Location' });
       break;
     }
     case 'authorize': {
       const loc = locOf(ex) || '';
-      const sentState = param(locOf(S.data.oidcStart?.exchanges[0]) || '', 'state');
-      ok(!!param(loc, 'code'), 'books-sso가 로그인 화면 없이 바로 인가 코드(<code>code</code>)를 붙여 돌려보냅니다. 6단계에서 만든 세션 쿠키로 직원을 알아봤습니다.');
-      ok(param(loc, 'state') === sentState, '돌려받은 <code>state</code>가 앞 단계에서 보낸 값과 같습니다.');
+      ok(!!param(loc, 'code'), '로그인 화면 없이 바로 인가 코드를 돌려줍니다. 6단계에서 만든 세션으로 직원을 알아봤습니다.', { tab: 'ex', h: 'Location' });
+      ok(param(loc, 'state') === param(oidcLoc, 'state'), '돌려받은 state가 앞 단계에서 보낸 값과 같습니다.', { tab: 'ex', h: 'Location' });
       break;
     }
     case 'callback': {
-      ok((reqHeader(ex, 'Cookie') || '').includes('JSESSIONID'), 'books-service 세션 쿠키가 함께 갑니다. books-service는 이 세션에 둔 state, code_verifier로 응답을 확인합니다.');
-      info('인가 코드는 짧게 쓰고 버리는 값이라 주소에 실려도 되지만, 토큰은 다음 단계에서 서버끼리만 받습니다.');
+      ok((reqHeader(ex, 'Cookie') || '').includes('JSESSIONID'), 'books-service 세션 쿠키가 함께 갑니다. 이 세션에 state와 code_verifier가 보관되어 있습니다.', { tab: 'ex', h: 'Cookie' });
+      info('books-service는 응답하기 전에 서버끼리 토큰을 교환합니다. 다음 단계에서 봅니다.');
       break;
     }
     case 'token': {
       const tok = d.exchanges.find((e) => e.url.includes('/oauth2/token'));
       const jwks = d.exchanges.find((e) => e.url.includes('/oauth2/jwks'));
       if (tok) {
-        ok((reqHeader(tok, 'Authorization') || '').startsWith('Basic '), '<code>Authorization: Basic</code>은 client_id:client_secret입니다. 등록된 클라이언트만 토큰을 받습니다.');
-        ok((tok.requestBody || '').includes('code_verifier='), 'PKCE <code>code_verifier</code>를 함께 보냅니다.');
+        ok((reqHeader(tok, 'Authorization') || '').startsWith('Basic '), '클라이언트 인증(Basic)으로 등록된 클라이언트만 토큰을 받습니다.', { tab: 'ex', h: 'Authorization' });
+        ok((tok.requestBody || '').includes('code_verifier='), 'PKCE code_verifier를 함께 보냅니다.', { tab: 'ex' });
       }
-      const id = tokenOf('token', 'id_token');
-      const sentNonce = param(locOf(S.data.oidcStart?.exchanges[0]) || '', 'nonce');
-      if (id) {
-        ok(id.claims.nonce === sentNonce, 'ID 토큰의 <code>nonce</code>가 7단계 인가 요청의 nonce와 같습니다.');
-        info(`ID 토큰의 <code>sub</code>는 books-sso 계정 ID(${esc(short(id.claims.sub, 13))})입니다. 사번 ${esc(S.run.employee.id)}가 아니라, 회사와 사번 묶음마다 만든 계정입니다.`);
+      const idt = tokenOf('token', 'id_token');
+      if (idt) {
+        ok(idt.claims.nonce === param(oidcLoc, 'nonce'), 'ID 토큰의 nonce가 인가 요청 때 보낸 값과 같습니다.', { tab: 'jwt' });
+        info('ID 토큰의 sub는 사번이 아니라 books-sso가 회사·사번 묶음마다 만든 계정 ID입니다.', { tab: 'jwt' });
       }
-      info(jwks ? 'books-service가 books-sso의 JWKS를 받아 ID 토큰 서명을 확인합니다.' : 'ID 토큰 서명은 앞서 받아 둔 books-sso JWKS로 확인합니다(그래서 이번에는 JWKS 요청이 없습니다).');
+      info(jwks ? 'books-service가 books-sso의 공개키(JWKS)를 받아 ID 토큰 서명을 확인합니다.' : 'ID 토큰 서명은 앞서 받아 둔 books-sso 공개키로 확인합니다.', { tab: 'ex' });
       break;
     }
     case 'session': {
       const before = cookieValue(reqHeader(ex, 'Cookie'), 'JSESSIONID');
       const after = cookieValue(setCookie(ex, 'JSESSIONID'), 'JSESSIONID');
-      if (after) ok(before !== after, '로그인 전에 쓰던 세션 ID를 버리고 새 세션 ID를 줍니다(세션 고정 방지).');
-      ok(!(d.cookies || []).some((c) => c.value.startsWith('eyJ')), '브라우저 쿠키에는 토큰이 없습니다. 토큰은 books-service 서버 세션에만 있습니다.');
+      if (after) ok(before !== after, '로그인 전 세션 ID를 버리고 새 세션 ID를 줍니다(세션 고정 방지).', { tab: 'ex', h: 'Set-Cookie' });
+      ok(!(d.cookies || []).some((c) => c.value.startsWith('eyJ')), '브라우저 쿠키에는 토큰이 없습니다.', { tab: 'jar' });
       break;
     }
     case 'home': {
-      if (ex.status === 302) info('처음 들어온 직원이라 약관 동의 화면(/consent)으로 보냅니다.');
-      else ok(ex.status === 200, '이미 동의한 직원이라 바로 첫 화면이 열립니다. 약관 동의는 건너뜁니다.');
+      if (ex.status === 302) info('처음 들어온 직원이라 약관 동의 화면으로 보냅니다.', { tab: 'ex', h: 'Location' });
+      else ok(ex.status === 200, '이미 동의한 직원이라 바로 첫 화면이 열립니다. 약관 동의는 건너뜁니다.', { tab: 'ex' });
       break;
     }
     case 'consent': {
       const post = d.exchanges.find((e) => e.method === 'POST');
-      info('개인정보 처리 동의는 회사가 직원 대신 할 수 없어, books-service가 직원에게 직접 받습니다.');
-      if (post) ok(post.status === 302, '필수 약관에 동의(<code>terms=true</code>)해 회원으로 저장하고 첫 화면으로 갑니다.');
+      if (post) ok(post.status === 302, '필수 약관에 동의해 회원으로 저장하고 첫 화면으로 갑니다.', { tab: 'ex' });
+      else info('필수 약관에만 동의하고 계속합니다.');
       break;
     }
   }
@@ -571,6 +587,7 @@ function attacksHtml(id) {
   const box = ATTACKS[id];
   if (!box || S.failed) return '';
   if (id === 'enter' && !S.data.enter?.exchanges.some((e) => e.status === 302)) return '';
+  const tried = box.list.filter((def) => S.attacks[def.kind]?.view).length;
   const items = box.list.map((def) => {
     const st = S.attacks[def.kind] || {};
     let result = '';
@@ -580,16 +597,18 @@ function attacksHtml(id) {
       const detail = [...st.view.preparation.map((e) => exchangeHtml(e)), exchangeHtml(r, { focus: [{ h: 'Set-Cookie' }] }),
         ...(r.tokens || []).map(jwtHtml)].join('');
       const count = st.view.preparation.length ? `공격자가 준비한 요청 ${st.view.preparation.length}개와 공격 요청·응답` : '보낸 요청·응답과 JWT';
-      result = `<div class="verdict">${verdict(def, st.view)}${changedHtml(r)}<details><summary>${count} 자세히 보기</summary>${detail}</details></div>`;
+      result = `<div class="verdict">${verdict(def, st.view)}${changedHtml(r)}<details class="raw"><summary>참고: ${count}</summary>${detail}</details></div>`;
     }
     return `<div class="attack"><div class="attack-row"><div class="what"><b>${esc(def.title)}</b><span>${esc(def.what)}</span></div>
       <button type="button" class="btn" data-attack="${def.kind}" ${st.busy ? 'disabled' : ''}>${st.busy ? '보내는 중…' : st.view ? '다시 보내기' : '보내 보기'}</button></div>${result}</div>`;
   }).join('');
-  return `<section class="attacks"><h3>이 단계에서 공격해 보기</h3><p>${esc(box.intro)}</p>${items}</section>`;
+  return `<details class="practice" ${S.practiceOpen ? 'open' : ''}><summary><span class="eyebrow">선택 실습</span>
+      <b>이 단계에서 공격해 보기</b><span class="count">${tried} / ${box.list.length} 시도</span></summary>
+    <p>${esc(box.intro)}</p>${items}</details>`;
 }
 
 /* ---------- 그리기: 단계 화면 ---------- */
-function navHtml(where) {
+function navHtml() {
   const prev = loadedBefore(S.cur);
   const j = loadedAfter(S.cur);
   const id = STEPS[S.cur].id;
@@ -597,70 +616,123 @@ function navHtml(where) {
   let hint = '';
   if (j !== -1) label = `다음: ${STEPS[j].title}`;
   else if (S.state === 'continue') {
-    if (id === 'consent' && S.next?.method === 'POST') { label = '약관에 동의하고 계속'; hint = 'POST /consent를 보냅니다'; }
-    else { const p = pendingStep(); label = `다음: ${p ? STEPS[INDEX[p]].title : '다음 요청'}`; hint = `${hostLabel(S.next.url)}에 ${S.next.method} ${pathOf(S.next.url)} 요청을 보냅니다`; }
+    if (id === 'consent' && S.next?.method === 'POST') { label = '약관에 동의하고 계속'; hint = '동의 양식을 제출합니다'; }
+    else { const p = pendingStep(); label = `다음: ${p ? STEPS[INDEX[p]].title : '다음 요청'}`; hint = `${hostLabel(S.next.url)}에 실제 요청을 보냅니다`; }
   }
-  const keys = where === 'top' ? '<span class="hint"><kbd>←</kbd> <kbd>→</kbd> 키로도 움직일 수 있습니다</span>' : '';
-  return `<div class="nav"><button type="button" class="btn" data-nav="back" ${prev === -1 || S.busy ? 'disabled' : ''}>← 이전</button>
+  return `<div class="nav">
     ${label ? `<button type="button" class="btn primary" data-nav="next" ${S.busy ? 'disabled' : ''}>${S.busy ? '요청 보내는 중…' : esc(label) + ' →'}</button>` : ''}
-    ${hint && !S.busy ? `<span class="hint">${esc(hint)}</span>` : ''}${keys}</div>`;
+    <button type="button" class="btn" data-nav="back" ${prev === -1 || S.busy ? 'disabled' : ''}>← 이전</button>
+    <span class="hint">${hint && !S.busy ? esc(hint) + ' · ' : ''}<kbd>←</kbd> <kbd>→</kbd> 키로도 움직입니다</span></div>`;
+}
+
+function routeHtml(step) {
+  const [from, to] = routeText(step).split(' → ');
+  return `<div class="route"><span class="node">${esc(from)}</span><span class="arrow">→</span><span class="node">${esc(to)}</span>
+    ${step.s2s ? '<span class="tag-s2s">서버 간 · 브라우저에 안 보임</span>' : ''}</div>`;
 }
 
 function renderStep() {
   const step = STEPS[S.cur];
-  const d = S.data[step.id];
   const groupOf = (i) => { for (let k = i; k >= 0; k--) if (STEPS[k].group) return STEPS[k].group; return ''; };
-  const laterStep = step.part === 'request' ? STEPS[S.cur + 2] : null;
-  const prevIdx = loadedBefore(S.cur);
-  const prevCookies = prevIdx === -1 ? null : S.data[STEPS[prevIdx].id].cookies;
+  const finished = S.state === 'finished' && loadedAfter(S.cur) === -1;
   const failedHere = S.failed === step.id;
-  const exHtml = d.exchanges.map((ex) => exchangeHtml(ex, {
-    part: SERVER_ACTORS.has(ex.actor) ? null : d.part,
-    focus: FOCUS[step.id] || [],
-    laterStep: laterStep ? `${S.cur + 3}. ${laterStep.title}` : '',
-  })).join('');
-  const tokens = d.exchanges.flatMap((e) => e.tokens || []).map(jwtHtml).join('');
-  const lastStep = loadedAfter(S.cur) === -1;
-  const finished = S.state === 'finished' && lastStep;
-  const checkItems = checks(step.id).map((c) => `<li class="${c.cls}">${c.text}</li>`).join('');
+  const items = checks(step.id);
+  const checkItems = items.map((c, i) => `<li class="${c.cls}"><span class="txt">${esc(c.text)}</span>
+      ${c.ref ? `<button type="button" class="evidence" data-ref="${i}" title="오른쪽 참고 자료에서 근거를 강조합니다">근거 보기</button>` : ''}</li>`).join('');
 
   $('#main').innerHTML = `
-    <div class="step-head"><div>
+    <div class="step-head">
       <div class="pos">${S.cur + 1} / ${STEPS.length}단계 · ${esc(groupOf(S.cur))}</div>
-      <h2>${esc(step.title)}${step.s2s ? ' <span class="tag-s2s">서버 간</span>' : ''}</h2>
-      <div class="route">${esc(routeText(step))}</div></div></div>
-    ${navHtml('top')}
+      <h2>${esc(step.title)}</h2>
+      ${routeHtml(step)}
+    </div>
+    ${S.error ? `<div class="banner bad">${esc(S.error)}</div>` : ''}
+    ${failedHere ? '<div class="banner bad">흐름이 여기서 멈췄습니다. 서버가 요청을 거절했습니다. 위의 "처음부터"로 다시 시작할 수 있습니다.</div>' : ''}
     ${finished ? `<div class="done-box"><h3>로그인 완료</h3><p>${esc(S.run.employee.name)}님이 books-service 첫 화면에 들어왔습니다. 브라우저에는 세션 쿠키만 있고, 토큰은 서버에만 있습니다.</p>
       <button type="button" class="btn primary" data-again="same">${S.data.consent ? '같은 직원으로 한 번 더 (약관 동의가 건너뛰어지는지 보기)' : '같은 직원으로 한 번 더'}</button>
       <button type="button" class="btn" data-again="other">다른 직원 고르기</button></div>` : ''}
-    ${S.error ? `<div class="banner bad">${esc(S.error)}</div>` : ''}
-    ${failedHere ? `<div class="banner bad">흐름이 여기서 멈췄습니다. 서버가 요청을 거절했습니다. 왼쪽 위 "처음부터"로 다시 시작할 수 있습니다.</div>` : ''}
-    <p class="explain">${esc(step.explain)}</p>
-    ${checkItems ? `<ul class="checks">${checkItems}</ul>` : ''}
-    ${exHtml}${tokens}
-    ${d.cookies ? jarHtml(d.cookies, prevCookies) : ''}
-    ${attacksHtml(step.id)}
-    ${navHtml('bottom')}`;
+    <section class="lead">
+      <p class="key">${esc(KEYS[step.id])}</p>
+      <p class="explain">${esc(step.explain)}</p>
+    </section>
+    ${checkItems ? `<section class="points"><h3>확인 포인트</h3><ul class="checks">${checkItems}</ul></section>` : ''}
+    ${navHtml()}
+    ${attacksHtml(step.id)}`;
 
   $('#main').querySelectorAll('[data-nav]').forEach((b) => b.addEventListener('click', () => (b.dataset.nav === 'next' ? forward() : back())));
   $('#main').querySelectorAll('[data-attack]').forEach((b) => b.addEventListener('click', () => attack(b.dataset.attack)));
+  $('#main').querySelectorAll('[data-ref]').forEach((b) => b.addEventListener('click', () => showEvidence(items[Number(b.dataset.ref)].ref)));
+  $('#main').querySelector('.practice')?.addEventListener('toggle', (e) => { S.practiceOpen = e.target.open; });
   $('#main').querySelectorAll('[data-again]').forEach((b) => b.addEventListener('click', () => {
     if (b.dataset.again === 'same') begin(S.run.portal, S.run.employee.id);
     else restart();
   }));
+  renderRef();
+}
+
+/* 참고 자료: 이 단계에서 실제로 오간 데이터. 탭으로 나눠 필요한 것만 펼쳐 본다 */
+function renderRef() {
+  const step = STEPS[S.cur];
+  const d = S.data[step.id];
+  const laterStep = step.part === 'request' ? STEPS[S.cur + 2] : null;
+  const prevIdx = loadedBefore(S.cur);
+  const prevCookies = prevIdx === -1 ? null : S.data[STEPS[prevIdx].id].cookies;
+  const tokens = d.exchanges.flatMap((e) => e.tokens || []);
+  const changes = (() => {
+    if (!d.cookies || !prevCookies) return (d.cookies || []).length;
+    const key = (c) => `${c.host}|${c.name}|${c.path}|${c.value}`;
+    const a = new Set(prevCookies.map(key)); const b = new Set(d.cookies.map(key));
+    return [...b].filter((k) => !a.has(k)).length + [...a].filter((k) => !b.has(k)).length;
+  })();
+  if (S.tab === 'jwt' && !tokens.length) S.tab = 'ex';
+  const tab = (id, label, count, hide) => (hide ? '' : `<button type="button" role="tab" class="tab ${S.tab === id ? 'on' : ''}" data-tab="${id}" aria-selected="${S.tab === id}">${label}<span class="n">${count}</span></button>`);
+  let body = '';
+  if (S.tab === 'ex') {
+    body = d.exchanges.map((ex) => exchangeHtml(ex, {
+      part: SERVER_ACTORS.has(ex.actor) ? null : d.part,
+      focus: FOCUS[step.id] || [],
+      flash: S.flash?.tab === 'ex' ? S.flash : null,
+      laterStep: laterStep ? `${S.cur + 3}. ${laterStep.title}` : '',
+    })).join('');
+  } else if (S.tab === 'jwt') {
+    body = tokens.map(jwtHtml).join('');
+  } else {
+    body = d.cookies ? jarHtml(d.cookies, prevCookies) : '<p class="muted">쿠키 기록이 없습니다.</p>';
+  }
+  $('#ref').innerHTML = `
+    <div class="ref-head"><span class="eyebrow">참고 자료</span><h3>이 단계에서 실제로 오간 데이터</h3>
+      <p>꼭 읽을 필요는 없습니다. 확인 포인트의 "근거 보기"를 누르면 해당 줄을 강조합니다.</p></div>
+    <div class="tabs" role="tablist">
+      ${tab('ex', '요청·응답', d.exchanges.length)}${tab('jwt', 'JWT', tokens.length, !tokens.length)}${tab('jar', '쿠키 변화', changes)}
+    </div>
+    <div class="tab-body">${body}</div>`;
+  $('#ref').querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { S.tab = b.dataset.tab; S.flash = null; renderRef(); }));
+}
+
+function showEvidence(ref) {
+  S.tab = ref.tab;
+  S.flash = ref;
+  renderRef();
+  const target = $('#ref .flash') || $('#ref .tab-body');
+  target.classList.add('pulse');
+  target.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 
 function render(moved) {
   renderSide();
-  if (S.cur === -1 || !S.run) renderStart(); else renderStep();
+  if (moved) { S.tab = 'ex'; S.flash = null; }
+  const stepping = S.cur !== -1 && S.run;
+  document.body.classList.toggle('stepping', !!stepping);
+  if (stepping) renderStep(); else { renderStart(); $('#ref').innerHTML = ''; }
   $('#restart').hidden = !S.run;
   if (moved) {
     // 좁은 화면에서는 위에 붙은 단계 띠 바로 아래로 본문 처음을 맞춘다
     const narrow = window.innerWidth <= 900;
     window.scrollTo({ top: narrow && S.cur >= 0 ? $('#main').offsetTop - $('#side').offsetHeight - 8 : 0 });
+    $('#ref').scrollTop = 0;
     $('#main').focus({ preventScroll: true });
     const cur = $('#side .current');
-    if (cur && window.innerWidth > 900) cur.scrollIntoView({ block: 'nearest' });
+    if (cur && !narrow) cur.scrollIntoView({ block: 'nearest' });
   }
 }
 
