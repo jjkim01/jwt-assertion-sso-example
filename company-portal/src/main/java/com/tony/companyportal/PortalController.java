@@ -2,16 +2,20 @@ package com.tony.companyportal;
 
 import com.nimbusds.jose.jwk.JWKSet;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -63,6 +67,17 @@ class PortalController {
 			// books-sso가 JWT를 거절했거나 응답하지 않았다. 거절 이유는 books-sso 로그에 남는다
 			throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "전자책 서비스에 연결하지 못했습니다", ex);
 		}
+	}
+
+	/**
+	 * 직원 브라우저에 보이는 오류라 문구를 본문에 담는다. Spring Boot 기본 오류 응답은 메시지를 감추고,
+	 * 전역 설정으로 켜면 다른 예외의 내부 메시지까지 나가므로 이 컨트롤러가 쓴 문구만 보여 준다.
+	 */
+	@ExceptionHandler(ResponseStatusException.class)
+	ResponseEntity<String> refused(ResponseStatusException ex) {
+		return ResponseEntity.status(ex.getStatusCode())
+				.contentType(new MediaType(MediaType.TEXT_PLAIN, StandardCharsets.UTF_8))
+				.body(ex.getReason());
 	}
 
 	/**

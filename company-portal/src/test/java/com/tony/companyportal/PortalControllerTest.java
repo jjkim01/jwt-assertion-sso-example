@@ -105,7 +105,8 @@ class PortalControllerTest {
 	@Test
 	void rejectsANonceThatBooksSsoCouldNotHaveMade() throws Exception {
 		mvc.perform(get("/sso/issue").param("nonce", "<script>").with(user("E1024")))
-				.andExpect(status().isBadRequest());
+				.andExpect(status().isBadRequest())
+				.andExpect(content().string("nonce 형식이 올바르지 않습니다"));
 	}
 
 	@Test
@@ -114,7 +115,8 @@ class PortalControllerTest {
 				.andRespond(withStatus(HttpStatus.BAD_REQUEST));
 
 		mvc.perform(get("/sso/issue").param("nonce", NONCE).with(user("E1024")))
-				.andExpect(status().isBadGateway());
+				.andExpect(status().isBadGateway())
+				.andExpect(content().string("전자책 서비스에 연결하지 못했습니다"));
 	}
 
 	@Test

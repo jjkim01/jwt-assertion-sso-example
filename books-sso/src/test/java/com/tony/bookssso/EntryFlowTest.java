@@ -23,6 +23,7 @@ import java.util.List;
 import static com.tony.bookssso.support.TestCompanies.COMPANY_B_ISSUER;
 import static com.tony.bookssso.support.TestCompanies.COMPANY_B_KEY;
 import static com.tony.bookssso.support.TestCompanies.companyAEmployee;
+import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -30,6 +31,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -67,7 +70,9 @@ class EntryFlowTest extends IntegrationTest {
 
 	@Test
 	void startRejectsAnUnregisteredCompany() throws Exception {
-		mvc.perform(get("/sso/start").param("company", "unknown")).andExpect(status().isNotFound());
+		mvc.perform(get("/sso/start").param("company", "unknown"))
+				.andExpect(status().isNotFound())
+				.andExpect(content().string("등록되지 않은 회사입니다"));
 	}
 
 	@Test
@@ -91,7 +96,9 @@ class EntryFlowTest extends IntegrationTest {
 		String entryUrl = entryUrlFor(assertion);
 		mvc.perform(get(entryUrl).cookie(new Cookie("SSO_NONCE", assertion.nonce()))).andExpect(status().isFound());
 
-		mvc.perform(get(entryUrl).cookie(new Cookie("SSO_NONCE", assertion.nonce()))).andExpect(status().isBadRequest());
+		mvc.perform(get(entryUrl).cookie(new Cookie("SSO_NONCE", assertion.nonce())))
+				.andExpect(status().isBadRequest())
+				.andExpect(content().string("만료되었거나 이미 쓴 진입 주소입니다"));
 	}
 
 	@Test
@@ -101,6 +108,9 @@ class EntryFlowTest extends IntegrationTest {
 
 		MvcResult result = mvc.perform(get(attackersEntryUrl).cookie(new Cookie("SSO_NONCE", "victims-own-nonce")))
 				.andExpect(status().isForbidden())
+				.andExpect(content().string("이 브라우저에서 시작한 로그인이 아닙니다"))
+				// 거절해도 쿠키를 지워 같은 nonce로 다시 시도하지 못하게 한다
+				.andExpect(header().string("Set-Cookie", containsString("SSO_NONCE=;")))
 				.andReturn();
 
 		assertNull(result.getRequest().getSession(false));

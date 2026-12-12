@@ -12,6 +12,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -23,6 +24,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -113,6 +115,18 @@ class EntryController {
 		// books-service 첫 화면이 아니라 OIDC 로그인 시작 주소로 보낸다. books-service에 앞 사람의 세션이 남아 있어도
 		// 방금 들어온 직원으로 다시 로그인한다
 		return ResponseEntity.status(HttpStatus.FOUND).location(serviceLoginUrl).build();
+	}
+
+	/**
+	 * 직원 브라우저가 여는 주소라, 거절할 때 직원이 읽을 문구를 본문에 담는다.
+	 * Spring Boot 기본 오류 응답은 메시지를 감춘다. 전역 설정으로 메시지를 켜면 다른 예외의 내부 메시지까지 나가므로,
+	 * 이 컨트롤러가 직접 쓴 ResponseStatusException의 문구만 보여 준다.
+	 */
+	@ExceptionHandler(ResponseStatusException.class)
+	ResponseEntity<String> refused(ResponseStatusException ex) {
+		return ResponseEntity.status(ex.getStatusCode())
+				.contentType(new MediaType(MediaType.TEXT_PLAIN, StandardCharsets.UTF_8))
+				.body(ex.getReason());
 	}
 
 	private void logIn(SsoPrincipal principal, HttpServletRequest request, HttpServletResponse response) {
