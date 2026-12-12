@@ -21,6 +21,7 @@ Java 21, Spring Boot 4, Spring Security 7, Spring Authorization Server, MySQL
 - **`company-portal`**: 직원 계정과 로그인을 관리하는 고객사 포털로, 로그인한 직원의 정보를 서명된 JWT로 보냅니다. 예제에서는 같은 코드를 설정만 바꿔 company-a, company-b 두 회사로 띄웁니다. (IdP, Identity Provider)
 - **`books-sso`**: 고객사 포털이 보낸 JWT를 검증하고 전자책 서비스 로그인으로 이어 주는 중간 인증 서버입니다. (Identity Broker)
 - **`books-service`**: 직원이 실제로 쓰는 전자책 서비스로, `books-sso`를 거쳐 표준 OIDC로 로그인합니다.
+- **`sso-demo`**: 로그인 흐름을 단계별로 보여 주는 시연 서비스입니다. 브라우저 역할을 하며 세 서비스에 실제 요청을 보냅니다.
 
 ## 주요 구현
 
@@ -68,7 +69,7 @@ sequenceDiagram
 
 `sub`에는 바뀌지 않는 직원 ID를, `exp`에는 60초 이내의 만료 시각을, `jti`에는 JWT마다 새로운 값을 넣습니다.
 
-단계마다 오가는 요청과 응답, 공격마다 어느 검증에서 막히는지는 [흐름 시연 화면](docs/demo/index.html)에서 눌러 보며 확인할 수 있습니다. 서버 없이 동작하는 HTML 파일이라 저장소를 받은 뒤 브라우저로 열면 됩니다. 시연 화면은 위 9단계의 OIDC 로그인을 인가 요청과 토큰 교환으로 나눠 11단계로 보여 줍니다.
+단계마다 실제로 오가는 요청, 응답, 쿠키, JWT와 공격마다 어느 검증에서 막히는지는 [시연 화면](#시연-화면)에서 직접 진행하며 확인할 수 있습니다.
 
 ## 연동하는 고객사가 할 일
 
@@ -98,14 +99,40 @@ sequenceDiagram
 
 ## 시작하기
 
+### 미리 설치할 것
+
+- Docker Desktop (Docker Compose v2.23 이상). 애플리케이션은 컨테이너 안에서 빌드하므로 JDK는 없어도 됩니다.
+- Chrome, Edge, Firefox 중 하나. 이 브라우저들은 `*.localhost` 주소를 127.0.0.1로 풀어 줍니다. 풀리지 않는 브라우저에서는 아래 표의 브라우저 주소 이름들을 `/etc/hosts`에 127.0.0.1로 추가합니다.
+- 비어 있는 포트: 3306, 8000, 8080, 8081, 8082, 9000. 로컬에 MySQL이 3306으로 떠 있으면 먼저 멈춥니다.
+
+### 실행
+
 ```bash
+git clone <저장소 주소>
+cd jwt-assertion-sso-example
 docker compose up -d --build
 ```
 
-실행한 뒤 http://company-a.localhost:8081 에서 테스트 직원으로 로그인하고 "전자책 바로가기"를 누릅니다. 테스트 계정은 `company-portal` 첫 화면에 표시됩니다. 같은 방법으로 http://company-b.localhost:8082 포털에서도 들어갈 수 있습니다.
+처음 빌드할 때는 이미지와 의존성을 받느라 몇 분 걸립니다. 컨테이너가 뜬 뒤에도 애플리케이션이 준비되기까지 10~20초가 더 걸립니다.
+
+### 시연 화면
+
+http://demo.localhost:8000 을 열고 직원을 고르면 그 직원으로 포털에 로그인하며 시작합니다. 이후로는 "다음"을 누를 때마다 실제 요청이 하나씩 오가고, 왼쪽 단계 목록에 현재 위치가 표시됩니다. "JWT 전달"과 "진입 주소" 단계에서는 공격(재전송, 서명 없는 JWT, 다른 회사 키, 다른 서비스용 JWT, 만료, 등록되지 않은 발급자, 로그인 CSRF, 진입 주소 재사용)을 직접 보내 어느 검증에서 막히는지 볼 수 있습니다.
+
+시연 화면 없이 브라우저로 직접 들어가 보려면 http://company-a.localhost:8081 에서 `E1024` / `password`로 로그인하고 "전자책 바로가기"를 누릅니다. 처음 들어온 직원에게는 약관 동의 화면이 나옵니다. 테스트 직원은 포털 첫 화면에 표시되고, company-b 포털(http://company-b.localhost:8082)도 같은 방법으로 들어갑니다.
+
+### 종료
+
+```bash
+docker compose down      # 컨테이너를 멈추고 지웁니다. 데이터베이스와 포털 서명 키는 남습니다
+docker compose down -v   # 데이터베이스와 포털 서명 키까지 지워 처음 상태로 되돌립니다
+```
+
+### 주소
 
 | 구성 요소 | 브라우저 주소 | Docker Compose 안 주소 |
 | :--- | :--- | :--- |
+| `sso-demo` (시연 화면) | http://demo.localhost:8000 | `http://sso-demo:8000` |
 | `company-portal` (company-a) | http://company-a.localhost:8081 | `http://company-a:8081` |
 | `company-portal` (company-b) | http://company-b.localhost:8082 | `http://company-b:8082` |
 | `books-sso` | http://sso.localhost:9000 | `http://books-sso:9000` |
@@ -113,8 +140,9 @@ docker compose up -d --build
 | MySQL | `127.0.0.1:3306` | `mysql:3306` |
 
 - 브라우저가 쓰는 주소와 서버끼리 쓰는 주소를 나눴습니다. 진입 주소, JWT의 `aud`, OIDC issuer는 브라우저 주소를 쓰고, JWT 전송, JWKS 조회, 토큰 교환은 Compose 안에서 서비스 이름으로 접속합니다.
+- 서버 간 요청(JWT 전달, 토큰 교환)은 시연 화면에 보이도록 `sso-demo`의 중계 주소를 거쳐 `books-sso`로 갑니다. 중계는 요청과 응답을 바꾸지 않습니다. 시연 서비스가 브라우저 주소로 각 서비스에 닿도록 Compose 네트워크에 `*.localhost` 별칭을 붙였습니다.
 - `books-sso`는 회사 코드, `iss`, JWKS 주소를 한 묶음으로 등록합니다. `iss`는 `https://company-a.example`처럼 회사를 가리키는 이름이라 고정하고, JWKS 주소는 `books-sso`가 실제로 접속하는 주소(Compose 안에서는 `http://company-a:8081/.well-known/jwks.json`)를 씁니다.
-- 쿠키는 포트를 구분하지 않아, 모두 `localhost`로 띄우면 세 서비스의 세션 쿠키가 서로 덮어씁니다. 그래서 서비스마다 `*.localhost` 이름을 따로 줬습니다. Chrome, Edge, Firefox는 `*.localhost`를 127.0.0.1로 풀어 주고, 풀리지 않는 환경에서는 `/etc/hosts`에 이 이름들을 127.0.0.1로 추가합니다.
+- 쿠키는 포트를 구분하지 않아, 모두 `localhost`로 띄우면 세 서비스의 세션 쿠키가 서로 덮어씁니다. 그래서 서비스마다 `*.localhost` 이름을 따로 줬습니다.
 
 ### 개발할 때 (앱은 직접 실행)
 
@@ -126,12 +154,12 @@ docker compose up --wait mysql
 ./gradlew :company-portal:bootRun --args='--spring.profiles.active=company-b'
 ```
 
-`bootRun` 명령은 터미널을 하나씩 열어 실행합니다. 서버끼리는 `localhost`와 각 포트로 접속합니다.
+JDK 21이 필요합니다. `bootRun` 명령은 터미널을 하나씩 열어 실행합니다. 서버끼리는 `localhost`와 각 포트로 접속합니다. 시연 서비스는 Compose 네트워크 별칭에 기대므로 Compose로만 띄웁니다.
 
 ## 테스트
 
 ```bash
-./gradlew test   # Testcontainers로 MySQL을 띄우므로 Docker가 필요합니다
+./gradlew test   # JDK 21이 필요하고, Testcontainers로 MySQL을 띄우므로 Docker도 필요합니다
 ```
 
 알고리즘 변조, 등록되지 않은 회사, 다른 서비스용 JWT, 만료, 재사용, 다른 회사 행세, 로그인 CSRF가 각각 막히는지 확인하는 테스트와, 처음 들어온 직원의 자동 가입과 동의 흐름을 확인하는 테스트로 나뉩니다.
