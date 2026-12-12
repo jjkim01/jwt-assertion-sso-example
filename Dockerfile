@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-# 세 애플리케이션이 같은 Dockerfile을 쓰고, 빌드 인자 MODULE로 하위 프로젝트를 고른다.
+# 네 애플리케이션(시연 서비스 포함)이 같은 Dockerfile을 쓰고, 빌드 인자 MODULE로 하위 프로젝트를 고른다.
 # Spring Boot 공식 문서(Container Images > Dockerfiles)의 계층 추출 방식을 따르되,
 # JDK 없이 Docker만으로 이미지를 만들 수 있도록 Gradle 빌드 단계를 앞에 더했다.
 
@@ -16,6 +16,8 @@ COPY books-sso/build.gradle books-sso/
 COPY books-sso/src/main books-sso/src/main
 COPY books-service/build.gradle books-service/
 COPY books-service/src/main books-service/src/main
+COPY sso-demo/build.gradle sso-demo/
+COPY sso-demo/src/main sso-demo/src/main
 RUN --mount=type=cache,target=/root/.gradle ./gradlew :${MODULE}:bootJar --no-daemon
 
 # 2단계: jar를 의존성, 로더, 애플리케이션 계층으로 푼다. 코드만 바뀌면 마지막 계층만 바뀐다

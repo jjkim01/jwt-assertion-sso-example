@@ -1,0 +1,6 @@
+dependencies {
+	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+	// JWT를 풀고 공격용 JWT를 서명하는 Nimbus를 Spring이 관리하는 버전으로 받는다
+	implementation 'org.springframework.security:spring-security-oauth2-jose'
+	testImplementation 'org.springframework.boot:spring-boot-starter-test'
+}
