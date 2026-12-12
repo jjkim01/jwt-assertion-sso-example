@@ -317,6 +317,8 @@ function renderStart() {
 /* ---------- 그리기: 요청과 응답 ---------- */
 function bodyHtml(text) {
   if (!text) return '';
+  // 화면 HTML은 흐름을 따라가는 데 필요 없어 접어 둔다
+  if (/^\s*<!DOCTYPE html/i.test(text)) return `<details><summary>HTML 본문 보기</summary><pre class="body">${esc(text)}</pre></details>`;
   let shown = text;
   try { shown = JSON.stringify(JSON.parse(text), null, 2); } catch { /* JSON이 아니면 그대로 */ }
   return `<pre class="body">${esc(shown)}</pre>`;
@@ -628,6 +630,9 @@ function renderStep() {
       <h2>${esc(step.title)}${step.s2s ? ' <span class="tag-s2s">서버 간</span>' : ''}</h2>
       <div class="route">${esc(routeText(step))}</div></div></div>
     ${navHtml('top')}
+    ${finished ? `<div class="done-box"><h3>로그인 완료</h3><p>${esc(S.run.employee.name)}님이 books-service 첫 화면에 들어왔습니다. 브라우저에는 세션 쿠키만 있고, 토큰은 서버에만 있습니다.</p>
+      <button type="button" class="btn primary" data-again="same">${S.data.consent ? '같은 직원으로 한 번 더 (약관 동의가 건너뛰어지는지 보기)' : '같은 직원으로 한 번 더'}</button>
+      <button type="button" class="btn" data-again="other">다른 직원 고르기</button></div>` : ''}
     ${S.error ? `<div class="banner bad">${esc(S.error)}</div>` : ''}
     ${failedHere ? `<div class="banner bad">흐름이 여기서 멈췄습니다. 서버가 요청을 거절했습니다. 왼쪽 위 "처음부터"로 다시 시작할 수 있습니다.</div>` : ''}
     <p class="explain">${esc(step.explain)}</p>
@@ -635,9 +640,6 @@ function renderStep() {
     ${exHtml}${tokens}
     ${d.cookies ? jarHtml(d.cookies, prevCookies) : ''}
     ${attacksHtml(step.id)}
-    ${finished ? `<div class="done-box"><h3>로그인 완료</h3><p>${esc(S.run.employee.name)}님이 books-service 첫 화면에 들어왔습니다. 브라우저에는 세션 쿠키만 있고, 토큰은 서버에만 있습니다.</p>
-      <button type="button" class="btn primary" data-again="same">${S.data.consent ? '같은 직원으로 한 번 더 (약관 동의가 건너뛰어지는지 보기)' : '같은 직원으로 한 번 더'}</button>
-      <button type="button" class="btn" data-again="other">다른 직원 고르기</button></div>` : ''}
     ${navHtml('bottom')}`;
 
   $('#main').querySelectorAll('[data-nav]').forEach((b) => b.addEventListener('click', () => (b.dataset.nav === 'next' ? forward() : back())));
