@@ -286,16 +286,17 @@ function renderSide() {
 
 /* ---------- 그리기: 시작 화면 ---------- */
 function renderStart() {
-  let cards = '';
+  // 회사별로 묶어 보여 준다. 회사가 다르면 포털, JWT 서명 키(iss), books-sso 계정이 모두 따로다
+  let groups = '';
   if (S.portals) {
-    for (const p of S.portals) {
-      if (p.error) { cards += `<div class="banner bad">${esc(p.code)} 포털에 연결하지 못했습니다: ${esc(p.error)}</div>`; continue; }
-      for (const e of p.employees) {
-        cards += `<button type="button" class="emp" data-portal="${esc(p.code)}" data-emp="${esc(e.id)}" ${S.busy ? 'disabled' : ''}>
-          <span class="co">${esc(p.code)} 포털 직원</span><span class="nm">${esc(e.name)}</span>
-          <span class="mono">사번 ${esc(e.id)} · 비밀번호 ${esc(e.password)}</span><br><span class="go">이 직원으로 로그인 시작 →</span></button>`;
-      }
-    }
+    S.portals.forEach((p, i) => {
+      if (p.error) { groups += `<div class="banner bad">${esc(p.code)} 포털에 연결하지 못했습니다: ${esc(p.error)}</div>`; return; }
+      const cards = p.employees.map((e) => `<button type="button" class="emp" data-portal="${esc(p.code)}" data-emp="${esc(e.id)}" ${S.busy ? 'disabled' : ''}>
+          <span class="nm">${esc(e.name)}</span>
+          <span class="mono">사번 ${esc(e.id)} · 비밀번호 ${esc(e.password)}</span><span class="go">이 직원으로 로그인 시작 →</span></button>`).join('');
+      groups += `<section class="co-group co${i % 4}"><div class="co-head"><span class="co-name">${esc(p.code)}</span>
+          <span class="co-desc">포털 ${esc(new URL(p.url).host)} · 이 회사의 키로 JWT를 서명합니다</span></div><div class="pick">${cards}</div></section>`;
+    });
   }
   $('#main').innerHTML = `<section class="intro">
     <h2>직원을 골라 로그인을 시작하세요</h2>
@@ -303,11 +304,11 @@ function renderStart() {
     <p>고른 직원으로 포털에 로그인하는 데서 시작하고, 이후로는 <b>다음</b> 버튼을 누를 때마다 실제 요청을 하나씩 보냅니다.</p>
     ${S.error ? `<div class="banner bad">${esc(S.error)}</div>` : ''}
     ${S.portalError ? `<div class="banner bad">포털 목록을 받지 못했습니다: ${esc(S.portalError)} <button class="btn" id="retry">다시 시도</button></div>` : ''}
-    ${S.portals ? `<div class="pick">${cards}</div>` : (S.portalError ? '' : '<p class="muted">포털에서 직원 목록을 받는 중…</p>')}
+    ${S.portals ? `<p class="co-note">회사를 바꿔도 로그인 흐름은 같습니다. 달라지는 것은 직원이 로그인하는 포털, JWT의 발급자(iss)와 서명 키, 그리고 books-sso 계정입니다. 그래서 사번이 같은 E1024라도 company-a와 company-b는 다른 계정이 됩니다.</p>${groups}` : (S.portalError ? '' : '<p class="muted">포털에서 직원 목록을 받는 중…</p>')}
     ${S.busy ? '<p class="muted">포털에 로그인하는 중…</p>' : ''}
     <ul class="notes">
       <li>요청과 응답은 이 화면이 꾸민 값이 아니라 세 서비스가 실제로 주고받은 내용입니다.</li>
-      <li>같은 사번 E1024라도 company-a와 company-b는 다른 계정이 됩니다. 처음 들어온 직원에게는 약관 동의가 나오고, 다시 들어오면 건너뜁니다.</li>
+      <li>처음 들어온 직원에게는 약관 동의가 나오고, 다시 들어오면 건너뜁니다.</li>
       <li>JWT 전달, 진입 주소 단계에서는 공격을 직접 보내 어느 검증에서 막히는지 볼 수 있습니다.</li>
     </ul></section>`;
   $('#main').querySelectorAll('.emp').forEach((b) => b.addEventListener('click', () => begin(b.dataset.portal, b.dataset.emp)));
