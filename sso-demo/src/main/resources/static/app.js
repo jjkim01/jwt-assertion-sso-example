@@ -767,7 +767,8 @@ function goToMark(items, n) {
 
 function render(moved) {
   renderSide();
-  if (moved) S.tab = null;
+  // 공격 실습은 단계마다 고르는 것이라, 다른 단계로 가면 접힌 상태로 돌아간다
+  if (moved) { S.tab = null; S.practiceOpen = false; }
   const stepping = S.cur !== -1 && S.run;
   document.body.classList.toggle('stepping', !!stepping);
   if (stepping) renderStep(); else { renderStart(); $('#ref').innerHTML = ''; }
