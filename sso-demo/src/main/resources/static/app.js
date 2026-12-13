@@ -260,7 +260,9 @@ function renderSide() {
   let html = '';
   if (S.run) {
     const status = S.state === 'finished' ? '로그인 완료' : S.state === 'failed' ? '거절되어 멈춤' : `진행 중 · ${S.cur + 1} / ${STEPS.length}단계`;
-    html += `<div class="who-run"><b>${esc(S.run.portal)} · ${esc(S.run.employee.id)} ${esc(S.run.employee.name)}</b><br>${status}</div>`;
+    // 좁은 화면에서는 위 머리글이 스크롤로 사라지므로, 위에 붙는 단계 띠에도 직원 선택으로 가는 버튼을 둔다
+    html += `<div class="who-run"><b>${esc(S.run.portal)} · ${esc(S.run.employee.id)} ${esc(S.run.employee.name)}</b><br>${status}
+      <button type="button" class="home-mini" data-home title="직원 선택 화면으로 돌아갑니다">직원 선택</button></div>`;
   } else {
     html += '<div class="who-run"><b>직원을 고르면 시작합니다</b><br>아래 단계를 차례로 지나갑니다.</div>';
   }
@@ -282,6 +284,7 @@ function renderSide() {
   html += '</ul><div class="side-legend"><span class="tag-s2s">서버 간</span> 서버끼리 주고받아 브라우저에는 보이지 않는 요청입니다. 시연 서비스가 중계하며 기록합니다.</div>';
   $('#side').innerHTML = html;
   $('#side').querySelectorAll('.step-item').forEach((b) => b.addEventListener('click', () => go(Number(b.dataset.i))));
+  $('#side [data-home]')?.addEventListener('click', restart);
 }
 
 /* ---------- 그리기: 시작 화면 ---------- */
@@ -459,7 +462,7 @@ const KEYS = {
  * at: { tab: 'ex'(기본) | 'jwt' | 'jar', side: 'req' | 'res', method, url,
  *       h: 헤더 이름, has: 헤더 값에 들어 있어야 할 글자, param: Location 쿼리나 폼 본문의 이름,
  *       query: 요청 주소의 쿼리 이름, body: 본문 전체, status: 상태 줄, label: 토큰 종류, claim, cookie }
- * cls: ok는 실제 값을 비교해 확인한 것, bad는 비교 결과가 다른 것, info는 설명이다.
+ * cls: ok와 info는 그대로 보여 주고, bad(실제 값이 설명과 다름)만 따로 표시한다.
  */
 function checks(id) {
   const d = S.data[id];
@@ -670,10 +673,11 @@ function renderStep() {
   const finished = S.state === 'finished' && loadedAfter(S.cur) === -1;
   const failedHere = S.failed === step.id;
   const items = checks(step.id);
-  const pill = { ok: '<span class="pill ok" title="실제로 오간 값을 비교해 확인했습니다">✓ 확인됨</span>', bad: '<span class="pill bad" title="실제로 오간 값이 예상과 다릅니다">✕ 다름</span>', info: '' };
+  // 정상 흐름에서는 늘 맞으므로 표시하지 않고, 실제 값이 예상과 다를 때만 알린다
+  const pill = { bad: '<span class="pill bad" title="실제로 오간 값이 이 설명과 다릅니다">✕ 예상과 다름</span>' };
   const checkItems = items.map((c) => (c.n
-    ? `<li class="${c.cls}" data-mk="${c.n}" tabindex="0" role="button" title="데이터에서 ${c.n}번 위치로 갑니다"><span class="mk">${c.n}</span><span class="txt">${esc(c.text)}</span>${pill[c.cls]}</li>`
-    : `<li class="${c.cls}"><span class="mk none"></span><span class="txt">${esc(c.text)}</span>${pill[c.cls]}</li>`)).join('');
+    ? `<li class="${c.cls}" data-mk="${c.n}" tabindex="0" role="button" title="데이터에서 ${c.n}번 위치로 갑니다"><span class="mk">${c.n}</span><span class="txt">${esc(c.text)}</span>${pill[c.cls] || ''}</li>`
+    : `<li class="${c.cls}"><span class="mk none"></span><span class="txt">${esc(c.text)}</span>${pill[c.cls] || ''}</li>`)).join('');
 
   $('#main').innerHTML = `
     <div class="step-head">
