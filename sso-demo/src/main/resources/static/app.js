@@ -22,7 +22,7 @@ const CHECK_NAMES = {
 const STEPS = [
   { id: 'login', group: '준비', title: '포털 로그인', route: '브라우저 → {portal}',
     explain: '직원이 회사 포털에 로그인합니다. 로그인 양식을 받아(GET /login) CSRF 토큰과 사번·비밀번호를 보내고(POST /login), 포털 첫 화면에서 "전자책 바로가기" 주소를 읽습니다. SSO는 여기서부터 시작합니다.' },
-  { id: 'start', group: 'JWT Assertion (이 예제가 직접 구현)', title: '로그인 시작', route: '브라우저 → books-sso',
+  { id: 'start', group: 'JWT Assertion (이 예제가 직접 구현)', title: 'nonce 발급', route: '브라우저 → books-sso',
     explain: '직원이 "전자책 바로가기"를 누르면 books-sso의 /sso/start가 열립니다. books-sso는 1회용 nonce를 만들어 브라우저 쿠키(SSO_NONCE)와 포털로 보내는 주소에 같은 값으로 넣습니다. 나중에 진입 주소를 열 때 이 두 값을 맞춰 봅니다.' },
   { id: 'issue', title: 'nonce 들고 포털로', route: '브라우저 → {portal}', part: 'request',
     explain: '브라우저가 nonce를 들고 포털의 /sso/issue로 갑니다. 포털은 세션 쿠키로 로그인한 직원을 알아봅니다. 포털은 이 요청에 바로 응답하지 않고, 먼저 books-sso로 JWT를 보냅니다(다음 단계).' },
@@ -33,7 +33,7 @@ const STEPS = [
   { id: 'enter', title: '진입 주소 열기', route: '브라우저 → books-sso',
     explain: 'books-sso가 ticket을 쓴 것으로 표시하고, 브라우저가 보낸 SSO_NONCE 쿠키와 JWT에 담겨 온 nonce를 비교합니다. 같으면 회사와 사번으로 계정을 찾거나 만들고 books-sso 로그인 세션을 만든 뒤, books-service의 로그인 시작 주소로 보냅니다.' },
   { id: 'oidcStart', group: 'OIDC 로그인 (Spring 표준 기능)', title: 'OIDC 로그인 시작', route: '브라우저 → books-service',
-    explain: '여기부터는 표준 OIDC 인가 코드 흐름입니다. books-service가 state, nonce, PKCE code_verifier를 자기 세션에 두고 브라우저를 books-sso의 인가 주소로 보냅니다.' },
+    explain: 'books-service가 state, nonce, PKCE code_verifier를 만들어 자기 세션에 두고, 브라우저를 books-sso의 인가 주소로 보냅니다. 주소에는 code_verifier 대신 그 해시(code_challenge)만 실립니다.' },
   { id: 'authorize', title: '인가 요청', route: '브라우저 → books-sso',
     explain: 'books-sso는 앞에서 만든 로그인 세션으로 직원을 알아보고, 로그인 화면 없이 인가 코드를 붙여 books-service로 돌려보냅니다.' },
   { id: 'callback', title: '인가 코드 전달', route: '브라우저 → books-service', part: 'request',
@@ -87,7 +87,7 @@ const ATTACKS = {
   },
 };
 
-const S = { portals: null, portalError: null, run: null, data: {}, failed: null, cur: -1, state: 'idle', next: null, busy: false, error: null, attacks: {}, tab: 'ex', flash: null, practiceOpen: false };
+const S = { portals: null, portalError: null, run: null, data: {}, failed: null, cur: -1, state: 'idle', next: null, busy: false, error: null, attacks: {}, tab: null, practiceOpen: false };
 
 /* ---------- 도우미 ---------- */
 const $ = (sel) => document.querySelector(sel);
@@ -315,37 +315,68 @@ function renderStart() {
 }
 
 /* ---------- 그리기: 요청과 응답 ---------- */
-function bodyHtml(text) {
-  if (!text) return '';
-  // 화면 HTML은 흐름을 따라가는 데 필요 없어 접어 둔다
-  if (/^\s*<!DOCTYPE html/i.test(text)) return `<details><summary>HTML 본문 보기</summary><pre class="body">${esc(text)}</pre></details>`;
-  let shown = text;
-  try { shown = JSON.stringify(JSON.parse(text), null, 2); } catch { /* JSON이 아니면 그대로 */ }
-  return `<pre class="body">${esc(shown)}</pre>`;
+/*
+ * 번호 표시. 가운데 "볼 곳" 항목의 번호를 오른쪽 데이터의 근거 위치에 같은 번호로 붙인다.
+ * mk: [{ n, ref }] 목록. dim이 참이면 번호가 없는 줄을 흐리게 해 번호 붙은 줄로 눈이 가게 한다.
+ */
+const asList = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
+const badges = (ns) => [...new Set(ns)].map((n) => `<span class="mk" data-mk="${n}">${n}</span>`).join('');
+const sideOk = (ref, side) => !ref.side || ref.side === side;
+const FORM = /^[\w.%-]+=[^\s&]*(&[\w.%-]+=[^\s&]*)*$/;
+
+/* 주소의 쿼리나 폼 본문을 이름=값 한 줄씩 나눈다. 긴 값 사이에서 볼 값을 찾기 쉽게 하려는 것이다 */
+function paramsHtml(query, mk, key, dim) {
+  const rows = [...new URLSearchParams(query)].map(([k, v]) => {
+    const ns = mk.filter(({ ref }) => asList(ref[key]).includes(k)).map((m) => m.n);
+    return `<div class="p ${ns.length ? 'hl' : dim ? 'dim' : ''}">${badges(ns)}<span class="k">${esc(k)}</span>=<span class="v">${esc(v)}</span></div>`;
+  }).join('');
+  return `<div class="params mono">${rows}</div>`;
 }
 
-function headersHtml(headers, focus, flash) {
+function bodyHtml(text, side, mk = [], dim = false) {
+  if (!text) return '';
+  // 화면 HTML은 흐름을 따라가는 데 필요 없어 접어 둔다
+  if (/^\s*<!DOCTYPE html/i.test(text)) return `<details class="${dim ? 'dim' : ''}"><summary>HTML 본문 보기</summary><pre class="body">${esc(text)}</pre></details>`;
+  const own = mk.filter(({ ref }) => sideOk(ref, side) && !ref.h);
+  if (FORM.test(text.trim())) return `<div class="form-body"><div class="part-label">본문 (폼)</div>${paramsHtml(text.trim(), own, 'param', dim)}</div>`;
+  let shown = text;
+  try { shown = JSON.stringify(JSON.parse(text), null, 2); } catch { /* JSON이 아니면 그대로 */ }
+  const ns = own.filter(({ ref }) => ref.body).map((m) => m.n);
+  return `<div class="json-body ${ns.length ? 'hl' : dim ? 'dim' : ''}">${badges(ns)}<pre class="body">${esc(shown)}</pre></div>`;
+}
+
+function headersHtml(headers, side, mk = [], dim = false) {
   if (!headers.length) return '';
   const rows = headers.map((h) => {
-    const match = (f) => f.h && f.h.toLowerCase() === h.name.toLowerCase() && (!f.has || h.value.includes(f.has));
-    const cls = flash && match(flash) ? 'hl flash' : focus.some(match) ? 'hl' : '';
-    return `<tr class="${cls}"><td>${esc(h.name)}:</td><td>${esc(h.value)}</td></tr>`;
+    const on = mk.filter(({ ref }) => sideOk(ref, side) && ref.h && ref.h.toLowerCase() === h.name.toLowerCase() && (!ref.has || h.value.includes(ref.has)));
+    const q = h.value.indexOf('?');
+    const value = h.name.toLowerCase() === 'location' && q !== -1
+      ? esc(h.value.slice(0, q)) + paramsHtml(h.value.slice(q + 1), on, 'param', dim)
+      : esc(h.value);
+    const ns = on.filter(({ ref }) => !ref.param).map((m) => m.n);
+    return `<tr class="${ns.length ? 'hl' : on.length ? '' : dim ? 'dim' : ''}"><td>${badges(ns)}${esc(h.name)}:</td><td>${value}</td></tr>`;
   }).join('');
   return `<table class="hdrs mono">${rows}</table>`;
 }
 
+const exMarks = (mk, ex) => mk.filter(({ ref }) => (ref.tab || 'ex') === 'ex' && (!ref.method || ref.method === ex.method) && (!ref.url || ex.url.includes(ref.url)));
+
 function exchangeHtml(ex, opt = {}) {
-  const focus = opt.focus || [];
+  const mk = exMarks(opt.mk || [], ex);
+  const dim = !!opt.dim;
   const u = new URL(ex.url);
   const server = SERVER_ACTORS.has(ex.actor);
-  const target = u.pathname + u.search;
-  const reqPart = `<div class="msg"><h4>보낸 요청</h4><div class="line mono">${esc(ex.method)} ${esc(target)} HTTP/1.1</div>
-      ${headersHtml(ex.requestHeaders, focus, opt.flash)}${bodyHtml(ex.requestBody)}</div>`;
-  const reqCollapsed = `<div class="msg"><details><summary>보낸 요청: ${esc(ex.method)} ${esc(short(target, 70))}</summary>
-      <div class="line mono">${esc(ex.method)} ${esc(target)} HTTP/1.1</div>${headersHtml(ex.requestHeaders, focus, opt.flash)}${bodyHtml(ex.requestBody)}</details></div>`;
+  const query = mk.filter(({ ref }) => ref.query);
+  const reqLine = `<div class="line mono">${esc(ex.method)} ${esc(u.pathname)}${u.search && !query.length ? esc(u.search) : ''} HTTP/1.1</div>
+      ${u.search && query.length ? paramsHtml(u.search.slice(1), query, 'query', dim) : ''}`;
+  const reqBody = `${reqLine}${headersHtml(ex.requestHeaders, 'req', mk, dim)}${bodyHtml(ex.requestBody, 'req', mk, dim)}`;
+  const reqPart = `<div class="msg"><h4>보낸 요청</h4>${reqBody}</div>`;
+  const reqMarked = mk.some(({ ref }) => ref.side === 'req' || ref.query);
+  const reqCollapsed = `<div class="msg"><details ${reqMarked ? 'open' : ''}><summary>보낸 요청: ${esc(ex.method)} ${esc(short(u.pathname + u.search, 70))}</summary>${reqBody}</details></div>`;
   const sc = Math.floor(ex.status / 100);
-  const resPart = `<div class="msg"><h4>받은 응답</h4><div class="line mono">HTTP/1.1 <span class="status s${sc}">${ex.status}</span> ${esc(REASONS[ex.status] || '')}</div>
-      ${headersHtml(ex.responseHeaders, focus, opt.flash)}${bodyHtml(ex.responseBody)}</div>`;
+  const st = mk.filter(({ ref }) => ref.status).map((m) => m.n);
+  const resPart = `<div class="msg"><h4>받은 응답</h4><div class="line mono ${st.length ? 'hl' : ''}">${badges(st)}HTTP/1.1 <span class="status s${sc}">${ex.status}</span> ${esc(REASONS[ex.status] || '')}</div>
+      ${headersHtml(ex.responseHeaders, 'res', mk, dim)}${bodyHtml(ex.responseBody, 'res', mk, dim)}</div>`;
   const resLater = `<div class="msg muted">응답은 ${esc(opt.laterStep || '')} 단계에서 봅니다. 그 사이에 서버 간 요청이 먼저 오갑니다.</div>`;
   return `<div class="ex ${server ? 's2s' : ''}">
     <div class="ex-head"><b>${esc(ACTORS[ex.actor] || ex.actor)}</b><span class="arrow">→</span><b>${esc(hostLabel(ex.url))}</b>
@@ -355,24 +386,30 @@ function exchangeHtml(ex, opt = {}) {
   </div>`;
 }
 
-function claimsText(claims) {
+function claimsHtml(claims, mk, dim) {
   const times = new Set(['exp', 'iat', 'nbf', 'auth_time']);
   return JSON.stringify(claims, null, 2).split('\n').map((line) => {
+    const key = line.match(/^\s*"(\w+)":/)?.[1];
     const m = line.match(/^\s*"(\w+)": (\d{9,})/);
-    return m && times.has(m[1]) ? `${line}   // ${fmtTime(Number(m[2]))}` : line;
+    const text = m && times.has(m[1]) ? `${line}   // ${fmtTime(Number(m[2]))}` : line;
+    const ns = key ? mk.filter(({ ref }) => asList(ref.claim).includes(key)).map((x) => x.n) : [];
+    return `<span class="ln ${ns.length ? 'hl' : dim && key ? 'dim' : ''}">${esc(text)}${badges(ns)}</span>`;
   }).join('\n');
 }
 
-function jwtHtml(t) {
+function jwtHtml(t, mk = [], dim = false) {
+  const own = mk.filter(({ ref }) => ref.tab === 'jwt' && (!ref.label || ref.label === t.label));
   const names = { assertion: '포털이 서명한 JWT (assertion)', id_token: 'ID 토큰 (id_token)', access_token: '액세스 토큰 (access_token)' };
   const life = t.claims.exp && t.claims.iat ? ` · 유효 시간 ${t.claims.exp - t.claims.iat}초` : '';
   return `<div class="jwt"><h4>${esc(names[t.label] || t.label)} 풀어 보기<span class="note">${esc(life)}</span></h4>
-    <div class="cols"><div><div class="part">헤더</div><pre class="mono">${esc(JSON.stringify(t.header, null, 2))}</pre></div>
-    <div><div class="part">클레임</div><pre class="mono">${esc(claimsText(t.claims))}</pre></div></div>
+    <div class="cols"><div><div class="part">헤더</div><pre class="mono">${claimsHtml(t.header, [], dim && own.length)}</pre></div>
+    <div><div class="part">클레임</div><pre class="mono">${claimsHtml(t.claims, own, dim && own.length)}</pre></div></div>
     <details><summary>원본 문자열 (헤더.클레임.서명, Base64URL)</summary><pre class="body">${esc(t.raw)}</pre></details></div>`;
 }
 
-function jarHtml(cookies, prev) {
+function jarHtml(cookies, prev, mk = [], dim = false) {
+  const own = mk.filter(({ ref }) => ref.tab === 'jar');
+  const rowMarked = own.some(({ ref }) => ref.cookie);
   const key = (c) => `${c.host}|${c.name}|${c.path}`;
   const before = new Map((prev || []).map((c) => [key(c), c]));
   const now = new Map(cookies.map((c) => [key(c), c]));
@@ -385,10 +422,15 @@ function jarHtml(cookies, prev) {
   if (prev) for (const c of prev) if (!now.has(key(c))) rows.push([c, 'removed']);
   rows.sort((a, b) => a[0].host.localeCompare(b[0].host));
   const label = { added: '새로 생김', changed: '값 바뀜', removed: '지워짐', '': '' };
-  const body = rows.map(([c, chg]) => `<tr class="${chg}"><td>${esc(cookieHost(c.host))}</td>
+  const body = rows.map(([c, chg]) => {
+    const ns = own.filter(({ ref }) => ref.cookie === c.name).map((m) => m.n);
+    const cls = [chg, ns.length ? 'hl' : dim && rowMarked ? 'dim' : ''].join(' ');
+    return `<tr class="${cls}"><td>${badges(ns)}${esc(cookieHost(c.host))}</td>
       <td class="mono">${esc(c.name)}</td><td class="mono" title="${esc(c.value)}">${esc(short(c.value, 22))}</td><td class="mono">${esc(c.path)}</td>
-      <td class="mono">${esc(c.attributes)}</td><td><span class="chg">${label[chg]}</span></td></tr>`).join('');
-  return `<div class="jar"><h4>브라우저 쿠키 (이 단계가 끝난 뒤)</h4>
+      <td class="mono">${esc(c.attributes)}</td><td><span class="chg">${label[chg]}</span></td></tr>`;
+  }).join('');
+  const headNs = own.filter(({ ref }) => !ref.cookie).map((m) => m.n);
+  return `<div class="jar"><h4>${badges(headNs)}브라우저 쿠키 (이 단계가 끝난 뒤)</h4>
     ${rows.length ? `<table><thead><tr><th>서비스</th><th>이름</th><th>값</th><th>Path</th><th>속성</th><th>변화</th></tr></thead><tbody>${body}</tbody></table>` : '<p class="muted">쿠키가 없습니다.</p>'}
     <p class="muted">쿠키는 호스트마다 따로 저장되고, Path가 맞는 요청에만 실립니다. 토큰은 쿠키에 없습니다.</p></div>`;
 }
@@ -412,15 +454,18 @@ const KEYS = {
 };
 
 /*
- * 확인 포인트. 문장에는 값을 넣지 않고, 근거가 되는 데이터는 ref로 오른쪽 참고 패널을 가리킨다.
- * ref: { tab: 'ex' | 'jwt' | 'jar', h: 강조할 헤더 이름, has: 헤더 값에 들어 있어야 할 글자 }
+ * 이 단계에서 볼 곳. 문장에는 값을 넣지 않고, at으로 근거가 되는 위치를 가리킨다. 위치마다 같은 번호가 붙는다.
+ * at: { tab: 'ex'(기본) | 'jwt' | 'jar', side: 'req' | 'res', method, url,
+ *       h: 헤더 이름, has: 헤더 값에 들어 있어야 할 글자, param: Location 쿼리나 폼 본문의 이름,
+ *       query: 요청 주소의 쿼리 이름, body: 본문 전체, status: 상태 줄, label: 토큰 종류, claim, cookie }
+ * cls: ok는 실제 값을 비교해 확인한 것, bad는 비교 결과가 다른 것, info는 설명이다.
  */
 function checks(id) {
   const d = S.data[id];
   const ex = d.exchanges[0];
   const out = [];
-  const ok = (cond, text, ref, badText) => out.push({ cls: cond ? 'ok' : 'bad', text: cond ? text : (badText || text), ref });
-  const info = (text, ref) => out.push({ cls: 'info', text, ref });
+  const ok = (cond, text, at, badText) => out.push({ cls: cond ? 'ok' : 'bad', text: cond ? text : (badText || text), at: asList(at) });
+  const info = (text, at) => out.push({ cls: 'info', text, at: asList(at) });
   const startEx = S.data.start?.exchanges[0];
   const startNonce = startEx ? param(locOf(startEx), 'nonce') : null;
   const oidcLoc = locOf(S.data.oidcStart?.exchanges[0]) || '';
@@ -429,124 +474,111 @@ function checks(id) {
       const [form, post] = d.exchanges;
       const before = cookieValue(setCookie(form, 'JSESSIONID'), 'JSESSIONID');
       const after = cookieValue(setCookie(post, 'JSESSIONID'), 'JSESSIONID');
-      info('로그인 양식의 CSRF 토큰과 사번·비밀번호를 함께 보냅니다.', { tab: 'ex', h: 'Content-Type' });
-      if (before && after) ok(before !== after, '로그인하면 포털 세션 ID가 새 값으로 바뀝니다. 로그인 전 세션 ID를 이어 쓰지 않습니다(세션 고정 방지).', { tab: 'ex', h: 'Set-Cookie', has: 'JSESSIONID' });
-      info('포털 첫 화면의 "전자책 바로가기"를 다음 단계에서 엽니다.');
+      info('로그인 양식에서 받은 CSRF 토큰을 사번·비밀번호와 함께 보냅니다.', { side: 'req', method: 'POST', param: ['username', 'password', '_csrf'] });
+      if (before && after) ok(before !== after, '로그인하면 포털 세션 ID가 새 값으로 바뀝니다(세션 고정 방지).', { side: 'res', h: 'Set-Cookie', has: 'JSESSIONID' });
       break;
     }
     case 'start': {
       const nonce = param(locOf(ex), 'nonce');
       const cookie = cookieValue(setCookie(ex, 'SSO_NONCE'), 'SSO_NONCE');
-      ok(nonce && nonce === cookie, '포털로 가는 주소의 nonce와 SSO_NONCE 쿠키 값이 같습니다.', { tab: 'ex', h: 'Set-Cookie', has: 'SSO_NONCE' }, 'nonce가 쿠키와 주소에 같이 들어 있지 않습니다.');
-      info('이 쿠키는 진입 주소(/sso/enter)를 열 때만 실리고, 페이지 스크립트로는 읽을 수 없습니다.', { tab: 'jar' });
-      info('회사 코드로 미리 등록해 둔 포털 주소로만 보냅니다.', { tab: 'ex', h: 'Location' });
+      ok(nonce && nonce === cookie, '같은 nonce가 쿠키와 포털로 가는 주소, 두 곳에 들어갑니다.',
+        [{ side: 'res', h: 'Set-Cookie', has: 'SSO_NONCE' }, { h: 'Location', param: 'nonce' }], 'nonce가 쿠키와 주소에 같이 들어 있지 않습니다.');
+      info('이 쿠키는 Path가 /sso/enter라 진입 주소를 열 때만 실리고, HttpOnly라 페이지 스크립트로 읽을 수 없습니다.', { side: 'res', h: 'Set-Cookie', has: 'SSO_NONCE' });
+      info('회사 코드로 미리 등록해 둔 포털 주소로만 보냅니다.', { h: 'Location' });
       break;
     }
     case 'issue': {
       const cookie = reqHeader(ex, 'Cookie') || '';
-      ok(!cookie.includes('SSO_NONCE'), 'SSO_NONCE 쿠키는 이 요청에 실리지 않습니다. books-sso의 쿠키이고 Path도 다르기 때문입니다.', { tab: 'ex', h: 'Cookie' });
-      ok(cookie.includes('JSESSIONID'), '포털은 세션 쿠키로 로그인한 직원을 알아봅니다.', { tab: 'ex', h: 'Cookie' });
-      info('포털은 응답하기 전에 서버끼리 JWT를 먼저 보냅니다. 다음 단계에서 봅니다.');
+      ok(param(ex.url, 'nonce') === startNonce, '앞 단계에서 받은 nonce를 주소에 담아 포털로 갑니다.', { query: 'nonce' });
+      ok(cookie.includes('JSESSIONID') && !cookie.includes('SSO_NONCE'), '포털 세션 쿠키만 실립니다. SSO_NONCE는 books-sso의 쿠키라 포털로 가지 않습니다.', { side: 'req', h: 'Cookie' });
       break;
     }
     case 'assertion': {
       const s = d.exchanges.find((e) => e.url.endsWith('/sso/assertion'));
       const t = tokenOf('assertion', 'assertion');
       if (t) {
-        ok(t.claims.nonce === startNonce, 'JWT에 담긴 nonce가 2단계에서 만든 값과 같습니다.', { tab: 'jwt' });
-        info('books-sso는 iss로 회사를 찾고, 그 회사가 공개한 키로만 서명을 확인합니다.', { tab: 'jwt' });
-        ok(t.claims.exp - t.claims.iat <= 60, 'JWT의 유효 시간이 60초 이하입니다. jti는 JWT마다 새 값입니다.', { tab: 'jwt' });
+        ok(t.claims.nonce === startNonce, 'JWT에 담긴 nonce가 2단계에서 만든 값과 같습니다.', { tab: 'jwt', claim: 'nonce' });
+        info('books-sso는 iss로 회사를 찾고, 그 회사가 공개한 키로만 서명을 확인합니다.', { tab: 'jwt', claim: 'iss' });
+        ok(t.claims.exp - t.claims.iat <= 60, '유효 시간은 60초 이하이고, jti는 JWT마다 새 값입니다.', { tab: 'jwt', claim: ['exp', 'iat', 'jti'] });
       }
       if (s) {
         const entry = (() => { try { return JSON.parse(s.responseBody).entry_url; } catch { return null; } })();
-        ok(s.status === 200 && entry, '검증을 통과해 1회용 진입 주소를 받았습니다.', { tab: 'ex' }, 'books-sso가 JWT를 거절했습니다.');
+        ok(s.status === 200 && entry, '검증을 통과해 1회용 진입 주소를 받았습니다.', { side: 'res', body: true }, 'books-sso가 JWT를 거절했습니다.');
       }
       break;
     }
     case 'toEntry': {
       const loc = locOf(ex) || '';
       if (ex.status === 302) {
-        ok(loc.includes('/sso/enter?ticket='), '브라우저를 books-sso의 진입 주소로 보냅니다. 주소에는 ticket 하나만 붙어 있습니다.', { tab: 'ex', h: 'Location' });
-        ok(!loc.includes('eyJ'), 'JWT는 브라우저로 오지 않아, 주소창과 브라우저 기록에 토큰이 남지 않습니다.', { tab: 'ex', h: 'Location' });
+        ok(loc.includes('/sso/enter?ticket='), '브라우저를 진입 주소로 보냅니다. 주소에는 ticket 하나만 붙어 있습니다.', { h: 'Location', param: 'ticket' });
+        ok(!loc.includes('eyJ'), 'JWT는 브라우저로 오지 않아, 주소창과 브라우저 기록에 토큰이 남지 않습니다.', { h: 'Location' });
       }
       break;
     }
     case 'enter': {
       const cookie = reqHeader(ex, 'Cookie') || '';
-      ok(cookie.includes('SSO_NONCE='), '브라우저가 SSO_NONCE 쿠키를 함께 보냅니다.', { tab: 'ex', h: 'Cookie' });
-      if (ex.status === 302) ok(!!setCookie(ex, 'JSESSIONID'), 'nonce가 맞아 계정을 찾거나 만들고 books-sso 로그인 세션을 만들었습니다.', { tab: 'ex', h: 'Set-Cookie', has: 'JSESSIONID' });
-      ok((setCookie(ex, 'SSO_NONCE') || '').includes('Max-Age=0'), 'SSO_NONCE는 바로 지웁니다. nonce가 맞든 틀리든 다시 쓸 수 없습니다.', { tab: 'ex', h: 'Set-Cookie', has: 'SSO_NONCE' });
-      if (ex.status === 302) info('이어서 books-service의 로그인 시작 주소로 보냅니다.', { tab: 'ex', h: 'Location' });
+      ok(cookie.includes('SSO_NONCE='), '브라우저가 SSO_NONCE 쿠키를 함께 보냅니다. books-sso는 이 값을 JWT의 nonce와 비교합니다.', { side: 'req', h: 'Cookie' });
+      if (ex.status === 302) ok(!!setCookie(ex, 'JSESSIONID'), 'nonce가 맞아 books-sso 로그인 세션을 만들었습니다.', { side: 'res', h: 'Set-Cookie', has: 'JSESSIONID' });
+      ok((setCookie(ex, 'SSO_NONCE') || '').includes('Max-Age=0'), 'SSO_NONCE는 바로 지웁니다. nonce가 맞든 틀리든 다시 쓸 수 없습니다.', { side: 'res', h: 'Set-Cookie', has: 'SSO_NONCE' });
       break;
     }
     case 'oidcStart': {
       const loc = locOf(ex) || '';
-      info('state는 돌아온 응답이 내가 보낸 요청의 것인지 확인하는 값입니다(CSRF 방지).', { tab: 'ex', h: 'Location' });
-      info('nonce는 ID 토큰에 그대로 담겨 와야 하는 값입니다. 2단계의 nonce와는 다른 값입니다.', { tab: 'ex', h: 'Location' });
-      ok(param(loc, 'code_challenge_method') === 'S256', 'PKCE(S256)를 씁니다. 인가 코드를 가로채도 code_verifier 없이는 토큰으로 바꿀 수 없습니다.', { tab: 'ex', h: 'Location' });
+      info('state: 돌아온 응답이 내가 보낸 요청의 것인지 확인하는 값입니다(CSRF 방지).', { h: 'Location', param: 'state' });
+      info('nonce: ID 토큰에 그대로 담겨 와야 하는 값입니다. 2단계의 nonce와는 다른 값입니다.', { h: 'Location', param: 'nonce' });
+      ok(param(loc, 'code_challenge_method') === 'S256', 'code_challenge: PKCE(S256)입니다. 인가 코드를 가로채도 code_verifier 없이는 토큰으로 바꿀 수 없습니다.',
+        { h: 'Location', param: ['code_challenge', 'code_challenge_method'] });
       break;
     }
     case 'authorize': {
       const loc = locOf(ex) || '';
-      ok(!!param(loc, 'code'), '로그인 화면 없이 바로 인가 코드를 돌려줍니다. 6단계에서 만든 세션으로 직원을 알아봤습니다.', { tab: 'ex', h: 'Location' });
-      ok(param(loc, 'state') === param(oidcLoc, 'state'), '돌려받은 state가 앞 단계에서 보낸 값과 같습니다.', { tab: 'ex', h: 'Location' });
+      ok(!!param(loc, 'code'), '로그인 화면 없이 바로 인가 코드를 돌려줍니다. 6단계에서 만든 세션으로 직원을 알아봤습니다.', { h: 'Location', param: 'code' });
+      ok(param(loc, 'state') === param(oidcLoc, 'state'), '돌려받은 state가 앞 단계에서 보낸 값과 같습니다.', { h: 'Location', param: 'state' });
       break;
     }
     case 'callback': {
-      ok((reqHeader(ex, 'Cookie') || '').includes('JSESSIONID'), 'books-service 세션 쿠키가 함께 갑니다. 이 세션에 state와 code_verifier가 보관되어 있습니다.', { tab: 'ex', h: 'Cookie' });
-      info('books-service는 응답하기 전에 서버끼리 토큰을 교환합니다. 다음 단계에서 봅니다.');
+      info('인가 코드와 state를 주소에 담아 books-service로 돌아갑니다.', { query: ['code', 'state'] });
+      ok((reqHeader(ex, 'Cookie') || '').includes('JSESSIONID'), 'books-service 세션 쿠키가 함께 갑니다. 이 세션에 state와 code_verifier가 있습니다.', { side: 'req', h: 'Cookie' });
       break;
     }
     case 'token': {
       const tok = d.exchanges.find((e) => e.url.includes('/oauth2/token'));
-      const jwks = d.exchanges.find((e) => e.url.includes('/oauth2/jwks'));
       if (tok) {
-        ok((reqHeader(tok, 'Authorization') || '').startsWith('Basic '), '클라이언트 인증(Basic)으로 등록된 클라이언트만 토큰을 받습니다.', { tab: 'ex', h: 'Authorization' });
-        ok((tok.requestBody || '').includes('code_verifier='), 'PKCE code_verifier를 함께 보냅니다.', { tab: 'ex' });
+        ok((reqHeader(tok, 'Authorization') || '').startsWith('Basic '), '클라이언트 인증(Basic)으로, 등록된 클라이언트만 토큰을 받습니다.', { h: 'Authorization' });
+        ok((tok.requestBody || '').includes('code_verifier='), '인가 코드와 함께 PKCE code_verifier를 보냅니다.', { side: 'req', param: ['code', 'code_verifier'] });
       }
       const idt = tokenOf('token', 'id_token');
       if (idt) {
-        ok(idt.claims.nonce === param(oidcLoc, 'nonce'), 'ID 토큰의 nonce가 인가 요청 때 보낸 값과 같습니다.', { tab: 'jwt' });
-        info('ID 토큰의 sub는 사번이 아니라 books-sso가 회사·사번 묶음마다 만든 계정 ID입니다.', { tab: 'jwt' });
+        ok(idt.claims.nonce === param(oidcLoc, 'nonce'), 'ID 토큰의 nonce가 인가 요청 때 보낸 값과 같습니다.', { tab: 'jwt', label: 'id_token', claim: 'nonce' });
+        info('ID 토큰의 sub는 사번이 아니라 books-sso가 회사·사번 묶음마다 만든 계정 ID입니다.', { tab: 'jwt', label: 'id_token', claim: 'sub' });
       }
-      info(jwks ? 'books-service가 books-sso의 공개키(JWKS)를 받아 ID 토큰 서명을 확인합니다.' : 'ID 토큰 서명은 앞서 받아 둔 books-sso 공개키로 확인합니다.', { tab: 'ex' });
       break;
     }
     case 'session': {
       const before = cookieValue(reqHeader(ex, 'Cookie'), 'JSESSIONID');
       const after = cookieValue(setCookie(ex, 'JSESSIONID'), 'JSESSIONID');
-      if (after) ok(before !== after, '로그인 전 세션 ID를 버리고 새 세션 ID를 줍니다(세션 고정 방지).', { tab: 'ex', h: 'Set-Cookie' });
+      if (after) ok(before !== after, '로그인 전 세션 ID를 버리고 새 세션 ID를 줍니다(세션 고정 방지).', { side: 'res', h: 'Set-Cookie' });
       ok(!(d.cookies || []).some((c) => c.value.startsWith('eyJ')), '브라우저 쿠키에는 토큰이 없습니다.', { tab: 'jar' });
       break;
     }
     case 'home': {
-      if (ex.status === 302) info('처음 들어온 직원이라 약관 동의 화면으로 보냅니다.', { tab: 'ex', h: 'Location' });
-      else ok(ex.status === 200, '이미 동의한 직원이라 바로 첫 화면이 열립니다. 약관 동의는 건너뜁니다.', { tab: 'ex' });
+      if (ex.status === 302) info('처음 들어온 직원이라 약관 동의 화면으로 보냅니다.', { h: 'Location' });
+      else ok(ex.status === 200, '이미 동의한 직원이라 바로 첫 화면이 열립니다. 약관 동의는 건너뜁니다.', { status: true });
       break;
     }
     case 'consent': {
       const post = d.exchanges.find((e) => e.method === 'POST');
-      if (post) ok(post.status === 302, '필수 약관에 동의해 회원으로 저장하고 첫 화면으로 갑니다.', { tab: 'ex' });
+      if (post) ok(post.status === 302, '필수 약관에 동의해 회원으로 저장하고 첫 화면으로 갑니다.', { method: 'POST', status: true });
       else info('필수 약관에만 동의하고 계속합니다.');
       break;
     }
   }
+  let n = 0;
+  out.forEach((c) => { if (c.at.length) c.n = ++n; });
   return out;
 }
 
-const FOCUS = {
-  login: [{ h: 'Set-Cookie', has: 'JSESSIONID' }],
-  start: [{ h: 'Set-Cookie', has: 'SSO_NONCE' }, { h: 'Location' }],
-  issue: [{ h: 'Cookie' }],
-  toEntry: [{ h: 'Location' }],
-  enter: [{ h: 'Cookie' }, { h: 'Set-Cookie' }, { h: 'Location' }],
-  oidcStart: [{ h: 'Location' }],
-  authorize: [{ h: 'Location' }],
-  callback: [{ h: 'Cookie' }],
-  token: [{ h: 'Authorization' }],
-  session: [{ h: 'Set-Cookie' }, { h: 'Location' }],
-  home: [{ h: 'Location' }],
-};
+const markList = (items) => items.flatMap((c) => (c.n ? c.at.map((ref) => ({ n: c.n, ref })) : []));
 
 /* ---------- 공격 ---------- */
 function verdict(def, view) {
@@ -594,8 +626,8 @@ function attacksHtml(id) {
     if (st.error) result = `<div class="banner bad">${esc(st.error)}</div>`;
     if (st.view) {
       const r = st.view.result;
-      const detail = [...st.view.preparation.map((e) => exchangeHtml(e)), exchangeHtml(r, { focus: [{ h: 'Set-Cookie' }] }),
-        ...(r.tokens || []).map(jwtHtml)].join('');
+      const detail = [...st.view.preparation.map((e) => exchangeHtml(e)), exchangeHtml(r),
+        ...(r.tokens || []).map((t) => jwtHtml(t))].join('');
       const count = st.view.preparation.length ? `공격자가 준비한 요청 ${st.view.preparation.length}개와 공격 요청·응답` : '보낸 요청·응답과 JWT';
       result = `<div class="verdict">${verdict(def, st.view)}${changedHtml(r)}<details class="raw"><summary>참고: ${count}</summary>${detail}</details></div>`;
     }
@@ -622,7 +654,7 @@ function navHtml() {
   return `<div class="nav">
     ${label ? `<button type="button" class="btn primary" data-nav="next" ${S.busy ? 'disabled' : ''}>${S.busy ? '요청 보내는 중…' : esc(label) + ' →'}</button>` : ''}
     <button type="button" class="btn" data-nav="back" ${prev === -1 || S.busy ? 'disabled' : ''}>← 이전</button>
-    <span class="hint">${hint && !S.busy ? esc(hint) + ' · ' : ''}<kbd>←</kbd> <kbd>→</kbd> 키로도 움직입니다</span></div>`;
+    ${hint && !S.busy ? `<span class="hint">${esc(hint)}</span>` : ''}</div>`;
 }
 
 function routeHtml(step) {
@@ -637,8 +669,10 @@ function renderStep() {
   const finished = S.state === 'finished' && loadedAfter(S.cur) === -1;
   const failedHere = S.failed === step.id;
   const items = checks(step.id);
-  const checkItems = items.map((c, i) => `<li class="${c.cls}"><span class="txt">${esc(c.text)}</span>
-      ${c.ref ? `<button type="button" class="evidence" data-ref="${i}" title="오른쪽 참고 자료에서 근거를 강조합니다">근거 보기</button>` : ''}</li>`).join('');
+  const pill = { ok: '<span class="pill ok" title="실제로 오간 값을 비교해 확인했습니다">✓ 확인됨</span>', bad: '<span class="pill bad" title="실제로 오간 값이 예상과 다릅니다">✕ 다름</span>', info: '' };
+  const checkItems = items.map((c) => (c.n
+    ? `<li class="${c.cls}" data-mk="${c.n}" tabindex="0" role="button" title="데이터에서 ${c.n}번 위치로 갑니다"><span class="mk">${c.n}</span><span class="txt">${esc(c.text)}</span>${pill[c.cls]}</li>`
+    : `<li class="${c.cls}"><span class="mk none"></span><span class="txt">${esc(c.text)}</span>${pill[c.cls]}</li>`)).join('');
 
   $('#main').innerHTML = `
     <div class="step-head">
@@ -655,72 +689,85 @@ function renderStep() {
       <p class="key">${esc(KEYS[step.id])}</p>
       <p class="explain">${esc(step.explain)}</p>
     </section>
-    ${checkItems ? `<section class="points"><h3>확인 포인트</h3><ul class="checks">${checkItems}</ul></section>` : ''}
+    ${checkItems ? `<section class="points"><h3>이 단계에서 볼 곳</h3><p class="cap">번호는 실제 데이터에서 같은 번호가 붙은 위치입니다. 누르면 그 위치로 갑니다.</p><ul class="checks">${checkItems}</ul></section>` : ''}
     ${navHtml()}
     ${attacksHtml(step.id)}`;
 
   $('#main').querySelectorAll('[data-nav]').forEach((b) => b.addEventListener('click', () => (b.dataset.nav === 'next' ? forward() : back())));
   $('#main').querySelectorAll('[data-attack]').forEach((b) => b.addEventListener('click', () => attack(b.dataset.attack)));
-  $('#main').querySelectorAll('[data-ref]').forEach((b) => b.addEventListener('click', () => showEvidence(items[Number(b.dataset.ref)].ref)));
+  $('#main').querySelectorAll('.checks [data-mk]').forEach((li) => {
+    const n = Number(li.dataset.mk);
+    li.addEventListener('mouseenter', () => light(n, true));
+    li.addEventListener('mouseleave', () => light(n, false));
+    li.addEventListener('focus', () => light(n, true));
+    li.addEventListener('blur', () => light(n, false));
+    li.addEventListener('click', () => goToMark(items, n));
+    li.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goToMark(items, n); } });
+  });
   $('#main').querySelector('.practice')?.addEventListener('toggle', (e) => { S.practiceOpen = e.target.open; });
   $('#main').querySelectorAll('[data-again]').forEach((b) => b.addEventListener('click', () => {
     if (b.dataset.again === 'same') begin(S.run.portal, S.run.employee.id);
     else restart();
   }));
-  renderRef();
+  renderRef(items);
 }
 
-/* 참고 자료: 이 단계에서 실제로 오간 데이터. 탭으로 나눠 필요한 것만 펼쳐 본다 */
-function renderRef() {
+/* 참고 자료: 이 단계에서 실제로 오간 데이터. 가운데 "볼 곳"의 번호를 근거 위치에 붙이고, 나머지 줄은 흐리게 한다 */
+function renderRef(items = checks(STEPS[S.cur].id)) {
   const step = STEPS[S.cur];
   const d = S.data[step.id];
+  const mk = markList(items);
   const laterStep = step.part === 'request' ? STEPS[S.cur + 2] : null;
   const prevIdx = loadedBefore(S.cur);
   const prevCookies = prevIdx === -1 ? null : S.data[STEPS[prevIdx].id].cookies;
   const tokens = d.exchanges.flatMap((e) => e.tokens || []);
-  const changes = (() => {
-    if (!d.cookies || !prevCookies) return (d.cookies || []).length;
-    const key = (c) => `${c.host}|${c.name}|${c.path}|${c.value}`;
-    const a = new Set(prevCookies.map(key)); const b = new Set(d.cookies.map(key));
-    return [...b].filter((k) => !a.has(k)).length + [...a].filter((k) => !b.has(k)).length;
-  })();
+  const tabOf = (ref) => ref.tab || 'ex';
+  if (!S.tab) S.tab = mk.length ? tabOf(mk[0].ref) : 'ex';
   if (S.tab === 'jwt' && !tokens.length) S.tab = 'ex';
-  const tab = (id, label, count, hide) => (hide ? '' : `<button type="button" role="tab" class="tab ${S.tab === id ? 'on' : ''}" data-tab="${id}" aria-selected="${S.tab === id}">${label}<span class="n">${count}</span></button>`);
+  const tab = (id, label, hide) => (hide ? '' : `<button type="button" role="tab" class="tab ${S.tab === id ? 'on' : ''}" data-tab="${id}" aria-selected="${S.tab === id}">${label}${badges(mk.filter((m) => tabOf(m.ref) === id).map((m) => m.n))}</button>`);
   let body = '';
   if (S.tab === 'ex') {
     body = d.exchanges.map((ex) => exchangeHtml(ex, {
-      part: SERVER_ACTORS.has(ex.actor) ? null : d.part,
-      focus: FOCUS[step.id] || [],
-      flash: S.flash?.tab === 'ex' ? S.flash : null,
+      part: SERVER_ACTORS.has(ex.actor) ? null : d.part, mk, dim: true,
       laterStep: laterStep ? `${S.cur + 3}. ${laterStep.title}` : '',
     })).join('');
   } else if (S.tab === 'jwt') {
-    body = tokens.map(jwtHtml).join('');
+    body = tokens.map((t) => jwtHtml(t, mk, true)).join('');
   } else {
-    body = d.cookies ? jarHtml(d.cookies, prevCookies) : '<p class="muted">쿠키 기록이 없습니다.</p>';
+    body = d.cookies ? jarHtml(d.cookies, prevCookies, mk, true) : '<p class="muted">쿠키 기록이 없습니다.</p>';
   }
   $('#ref').innerHTML = `
-    <div class="ref-head"><span class="eyebrow">참고 자료</span><h3>이 단계에서 실제로 오간 데이터</h3>
-      <p>꼭 읽을 필요는 없습니다. 확인 포인트의 "근거 보기"를 누르면 해당 줄을 강조합니다.</p></div>
+    <div class="ref-head"><span class="eyebrow">근거 데이터</span><h3>이 단계에서 실제로 오간 데이터</h3>
+      <p>번호가 붙은 곳만 보면 됩니다. 흐린 줄은 함께 오간 나머지 내용입니다. 탭 옆 번호는 그 탭에 있는 근거입니다.</p></div>
     <div class="tabs" role="tablist">
-      ${tab('ex', '요청·응답', d.exchanges.length)}${tab('jwt', 'JWT', tokens.length, !tokens.length)}${tab('jar', '쿠키 변화', changes)}
+      ${tab('ex', '요청·응답')}${tab('jwt', 'JWT', !tokens.length)}${tab('jar', '쿠키')}
     </div>
     <div class="tab-body">${body}</div>`;
-  $('#ref').querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { S.tab = b.dataset.tab; S.flash = null; renderRef(); }));
+  $('#ref').querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { S.tab = b.dataset.tab; renderRef(); }));
 }
 
-function showEvidence(ref) {
-  S.tab = ref.tab;
-  S.flash = ref;
-  renderRef();
-  const target = $('#ref .flash') || $('#ref .tab-body');
-  target.classList.add('pulse');
-  target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+/* 같은 번호가 붙은 곳(가운데 항목과 데이터 위치)을 함께 밝힌다 */
+function light(n, on) {
+  document.querySelectorAll(`[data-mk="${n}"]`).forEach((el) => el.classList.toggle('lit', on));
+}
+
+function goToMark(items, n) {
+  const item = items.find((c) => c.n === n);
+  const tab = item.at[0].tab || 'ex';
+  if (S.tab !== tab) { S.tab = tab; renderRef(items); }
+  light(n, true);
+  const target = $(`#ref .tab-body .mk[data-mk="${n}"]`);
+  if (!target) return;
+  const row = target.closest('tr, .p, .ln, .json-body, .line, h4') || target;
+  row.classList.remove('pulse');
+  void row.offsetWidth;
+  row.classList.add('pulse');
+  row.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 
 function render(moved) {
   renderSide();
-  if (moved) { S.tab = 'ex'; S.flash = null; }
+  if (moved) S.tab = null;
   const stepping = S.cur !== -1 && S.run;
   document.body.classList.toggle('stepping', !!stepping);
   if (stepping) renderStep(); else { renderStart(); $('#ref').innerHTML = ''; }
