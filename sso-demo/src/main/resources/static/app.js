@@ -19,33 +19,34 @@ const CHECK_NAMES = {
   replayed: 'jti 재사용 확인', malformed: '형식 확인',
 };
 
+/* key: 이 단계에서 일어나는 일을 한 문장으로. 단계 화면에서 제목 바로 아래에 크게 보인다 */
 const STEPS = [
   { id: 'login', group: '준비', title: '포털 로그인', route: '브라우저 → {portal}',
-    explain: '직원이 회사 포털에 로그인합니다. 로그인 양식을 받아(GET /login) CSRF 토큰과 사번·비밀번호를 보내고(POST /login), 포털 첫 화면에서 "전자책 바로가기" 주소를 읽습니다. SSO는 여기서부터 시작합니다.' },
+    key: '직원이 회사 포털에 로그인합니다. 포털이 직원을 알아야 JWT를 서명해 줄 수 있습니다.' },
   { id: 'start', group: 'JWT Assertion (이 예제가 직접 구현)', title: 'nonce 발급', route: '브라우저 → books-sso',
-    explain: '직원이 "전자책 바로가기"를 누르면 books-sso의 /sso/start가 열립니다. books-sso는 1회용 nonce를 만들어 브라우저 쿠키(SSO_NONCE)와 포털로 보내는 주소에 같은 값으로 넣습니다. 나중에 진입 주소를 열 때 이 두 값을 맞춰 봅니다.' },
+    key: 'books-sso가 1회용 nonce를 만들어 두 곳에 똑같이 넣습니다.' },
   { id: 'issue', title: 'nonce 들고 포털로', route: '브라우저 → {portal}', part: 'request',
-    explain: '브라우저가 nonce를 들고 포털의 /sso/issue로 갑니다. 포털은 세션 쿠키로 로그인한 직원을 알아봅니다. 포털은 이 요청에 바로 응답하지 않고, 먼저 books-sso로 JWT를 보냅니다(다음 단계).' },
+    key: '브라우저가 nonce를 들고 포털로 갑니다.' },
   { id: 'assertion', title: 'JWT 전달', route: '{portal} 서버 → books-sso', s2s: true,
-    explain: '포털 서버가 직원 정보와 nonce를 담아 RS256으로 서명한 JWT를 books-sso의 /sso/assertion으로 직접 보냅니다. 브라우저는 이 요청을 보지 못합니다. books-sso는 iss로 회사를 찾고 그 회사 JWKS의 키로 서명을 확인한 뒤 aud, exp(60초 이하), 필수 클레임, jti 재사용을 확인하고 1회용 진입 주소를 돌려줍니다.' },
+    key: '포털 서버가 서명한 JWT를 books-sso에 직접 보냅니다. 브라우저는 이 요청을 모릅니다.' },
   { id: 'toEntry', title: '진입 주소로 보냄', route: '{portal} → 브라우저', part: 'response',
-    explain: '포털이 받은 진입 주소로 브라우저를 보냅니다(302). 주소에는 JWT가 아니라 60초 동안 한 번만 쓸 수 있는 ticket만 들어 있어, 주소창이나 브라우저 기록에 토큰이 남지 않습니다.' },
+    key: '브라우저는 토큰이 아니라 1회용 진입 주소만 받습니다.' },
   { id: 'enter', title: '진입 주소 열기', route: '브라우저 → books-sso',
-    explain: 'books-sso가 ticket을 쓴 것으로 표시하고, 브라우저가 보낸 SSO_NONCE 쿠키와 JWT에 담겨 온 nonce를 비교합니다. 같으면 회사와 사번으로 계정을 찾거나 만들고 books-sso 로그인 세션을 만든 뒤, books-service의 로그인 시작 주소로 보냅니다.' },
+    key: '진입 주소를 연 브라우저가 처음 시작한 그 브라우저인지 확인합니다.' },
   { id: 'oidcStart', group: 'OIDC 로그인 (Spring 표준 기능)', title: 'OIDC 로그인 시작', route: '브라우저 → books-service',
-    explain: 'books-service가 state, nonce, PKCE code_verifier를 만들어 자기 세션에 두고, 브라우저를 books-sso의 인가 주소로 보냅니다. 주소에는 code_verifier 대신 그 해시(code_challenge)만 실립니다.' },
+    key: '여기부터 표준 OIDC입니다. books-service가 books-sso에 로그인을 요청합니다.' },
   { id: 'authorize', title: '인가 요청', route: '브라우저 → books-sso',
-    explain: 'books-sso는 앞에서 만든 로그인 세션으로 직원을 알아보고, 로그인 화면 없이 인가 코드를 붙여 books-service로 돌려보냅니다.' },
+    key: 'books-sso는 이미 로그인된 직원에게 바로 인가 코드를 줍니다.' },
   { id: 'callback', title: '인가 코드 전달', route: '브라우저 → books-service', part: 'request',
-    explain: '브라우저가 인가 코드와 state를 books-service에 전달합니다. books-service는 응답하기 전에 서버 간 요청으로 인가 코드를 토큰으로 바꿉니다(다음 단계).' },
+    key: '브라우저가 인가 코드를 books-service에 넘깁니다.' },
   { id: 'token', title: '토큰 교환', route: 'books-service 서버 → books-sso', s2s: true,
-    explain: 'books-service가 클라이언트 인증(Basic)과 code_verifier를 함께 보내 토큰을 받습니다. ID 토큰의 서명은 books-sso의 JWKS로 확인합니다. 토큰은 서버끼리만 오가고 브라우저로 가지 않습니다.' },
+    key: '인가 코드를 토큰으로 바꿉니다. 서버끼리만 주고받습니다.' },
   { id: 'session', title: '세션 쿠키 발급', route: 'books-service → 브라우저', part: 'response',
-    explain: 'books-service가 로그인을 마치고 새 세션 ID를 쿠키로 줍니다. 받은 토큰은 books-service 서버 세션에만 있고, 브라우저는 HttpOnly 세션 쿠키만 가집니다.' },
+    key: '로그인이 끝났습니다. 브라우저에는 세션 쿠키만 남습니다.' },
   { id: 'home', group: '서비스 이용', title: '서비스 첫 화면', route: '브라우저 → books-service',
-    explain: '로그인한 직원으로 첫 화면을 엽니다. 처음 들어온 직원이면 약관 동의 화면으로 보냅니다.' },
+    key: '로그인한 직원으로 서비스 첫 화면을 엽니다.' },
   { id: 'consent', title: '약관 동의 (처음 한 번)', route: '브라우저 → books-service',
-    explain: '개인정보 처리 동의는 회사가 대신할 수 없어 처음 들어온 직원에게 직접 받습니다. 필수 약관에만 동의하고 계속합니다. 같은 직원으로 다시 들어오면 이 단계는 건너뜁니다.' },
+    key: '개인정보 동의는 회사가 대신할 수 없어, 처음 온 직원에게 직접 받습니다.' },
 ];
 const INDEX = Object.fromEntries(STEPS.map((s, i) => [s.id, i]));
 
@@ -440,23 +441,6 @@ function jarHtml(cookies, prev, mk = [], dim = false) {
 }
 
 /* ---------- 단계마다 꼭 읽을 것 ---------- */
-/* 한 줄 요약. 단계 화면에서 가장 먼저, 가장 크게 보인다 */
-const KEYS = {
-  login: '포털 로그인이 SSO의 출발점입니다. 포털이 직원을 알아야 그 직원의 JWT를 서명해 줄 수 있습니다.',
-  start: 'books-sso가 1회용 nonce를 만들어, 브라우저 쿠키와 포털로 가는 주소에 같은 값을 넣습니다.',
-  issue: '브라우저가 nonce를 들고 포털로 가고, 포털은 세션으로 로그인한 직원을 확인합니다.',
-  assertion: '포털 서버가 서명한 JWT를 브라우저를 거치지 않고 books-sso에 직접 보냅니다.',
-  toEntry: '브라우저가 받는 것은 토큰이 아니라 60초 동안 한 번만 쓰는 진입 주소뿐입니다.',
-  enter: '진입 주소를 연 브라우저가 흐름을 시작한 바로 그 브라우저인지 nonce로 확인합니다.',
-  oidcStart: '여기부터는 표준 OIDC입니다. books-service가 books-sso에 로그인을 요청합니다.',
-  authorize: 'books-sso는 앞에서 로그인된 직원에게 화면 없이 바로 인가 코드를 줍니다.',
-  callback: '인가 코드가 브라우저를 거쳐 books-service로 전달됩니다.',
-  token: '인가 코드를 토큰으로 바꾸는 일은 서버끼리만 합니다. 토큰은 브라우저로 가지 않습니다.',
-  session: '로그인이 끝났습니다. 브라우저에는 세션 쿠키만 남고, 토큰은 서버에 있습니다.',
-  home: '로그인한 직원으로 서비스 첫 화면을 엽니다.',
-  consent: '개인정보 처리 동의는 회사가 대신할 수 없어 처음 들어온 직원에게 직접 받습니다.',
-};
-
 /*
  * 이 단계에서 볼 곳. 문장에는 값을 넣지 않고, at으로 근거가 되는 위치를 가리킨다. 위치마다 같은 번호가 붙는다.
  * at: { tab: 'ex'(기본) | 'jwt' | 'jar', side: 'req' | 'res', method, url,
@@ -478,101 +462,101 @@ function checks(id) {
       const [form, post] = d.exchanges;
       const before = cookieValue(setCookie(form, 'JSESSIONID'), 'JSESSIONID');
       const after = cookieValue(setCookie(post, 'JSESSIONID'), 'JSESSIONID');
-      info('로그인 양식에서 받은 CSRF 토큰을 사번·비밀번호와 함께 보냅니다.', { side: 'req', method: 'POST', param: ['username', 'password', '_csrf'] });
-      if (before && after) ok(before !== after, '로그인하면 포털 세션 ID가 새 값으로 바뀝니다(세션 고정 방지).', { side: 'res', h: 'Set-Cookie', has: 'JSESSIONID' });
+      info('사번·비밀번호와 CSRF 토큰을 보냅니다.', { side: 'req', method: 'POST', param: ['username', 'password', '_csrf'] });
+      if (before && after) ok(before !== after, '로그인하면 세션 ID가 새 값으로 바뀝니다. (세션 고정 방지)', { side: 'res', h: 'Set-Cookie', has: 'JSESSIONID' });
       break;
     }
     case 'start': {
       const nonce = param(locOf(ex), 'nonce');
       const cookie = cookieValue(setCookie(ex, 'SSO_NONCE'), 'SSO_NONCE');
-      ok(nonce && nonce === cookie, '같은 nonce가 쿠키와 포털로 가는 주소, 두 곳에 들어갑니다.',
+      ok(nonce && nonce === cookie, '쿠키와 포털로 가는 주소에 같은 nonce가 들어갑니다.',
         [{ side: 'res', h: 'Set-Cookie', has: 'SSO_NONCE' }, { h: 'Location', param: 'nonce' }], 'nonce가 쿠키와 주소에 같이 들어 있지 않습니다.');
-      info('이 쿠키는 Path가 /sso/enter라 진입 주소를 열 때만 실리고, HttpOnly라 페이지 스크립트로 읽을 수 없습니다.', { side: 'res', h: 'Set-Cookie', has: 'SSO_NONCE' });
-      info('회사 코드로 미리 등록해 둔 포털 주소로만 보냅니다.', { h: 'Location' });
+      info('이 쿠키는 진입 주소를 열 때만 실리고, 스크립트로 읽을 수 없습니다.', { side: 'res', h: 'Set-Cookie', has: 'SSO_NONCE' });
+      info('미리 등록된 포털 주소로만 보냅니다.', { h: 'Location' });
       break;
     }
     case 'issue': {
       const cookie = reqHeader(ex, 'Cookie') || '';
-      ok(param(ex.url, 'nonce') === startNonce, '앞 단계에서 받은 nonce를 주소에 담아 포털로 갑니다.', { query: 'nonce' });
-      ok(cookie.includes('JSESSIONID') && !cookie.includes('SSO_NONCE'), '포털 세션 쿠키만 실립니다. SSO_NONCE는 books-sso의 쿠키라 포털로 가지 않습니다.', { side: 'req', h: 'Cookie' });
+      ok(param(ex.url, 'nonce') === startNonce, '주소에 nonce가 실려 있습니다.', { query: 'nonce' });
+      ok(cookie.includes('JSESSIONID') && !cookie.includes('SSO_NONCE'), '포털은 세션 쿠키로 직원을 알아봅니다. SSO_NONCE 쿠키는 가지 않습니다.', { side: 'req', h: 'Cookie' });
       break;
     }
     case 'assertion': {
       const s = d.exchanges.find((e) => e.url.endsWith('/sso/assertion'));
       const t = tokenOf('assertion', 'assertion');
       if (t) {
-        ok(t.claims.nonce === startNonce, 'JWT에 담긴 nonce가 2단계에서 만든 값과 같습니다.', { tab: 'jwt', claim: 'nonce' });
-        info('books-sso는 iss로 회사를 찾고, 그 회사가 공개한 키로만 서명을 확인합니다.', { tab: 'jwt', claim: 'iss' });
-        ok(t.claims.exp - t.claims.iat <= 60, '유효 시간은 60초 이하이고, jti는 JWT마다 새 값입니다.', { tab: 'jwt', claim: ['exp', 'iat', 'jti'] });
+        ok(t.claims.nonce === startNonce, 'nonce가 2단계에서 만든 값과 같습니다.', { tab: 'jwt', claim: 'nonce' });
+        info('iss의 회사 공개키로만 서명을 확인합니다.', { tab: 'jwt', claim: 'iss' });
+        ok(t.claims.exp - t.claims.iat <= 60, '유효 시간은 60초 이하, jti는 매번 새 값입니다.', { tab: 'jwt', claim: ['exp', 'iat', 'jti'] });
       }
       if (s) {
         const entry = (() => { try { return JSON.parse(s.responseBody).entry_url; } catch { return null; } })();
-        ok(s.status === 200 && entry, '검증을 통과해 1회용 진입 주소를 받았습니다.', { side: 'res', body: true }, 'books-sso가 JWT를 거절했습니다.');
+        ok(s.status === 200 && entry, '검증을 통과하면 1회용 진입 주소를 돌려받습니다.', { side: 'res', body: true }, 'books-sso가 JWT를 거절했습니다.');
       }
       break;
     }
     case 'toEntry': {
       const loc = locOf(ex) || '';
       if (ex.status === 302) {
-        ok(loc.includes('/sso/enter?ticket='), '브라우저를 진입 주소로 보냅니다. 주소에는 ticket 하나만 붙어 있습니다.', { h: 'Location', param: 'ticket' });
-        ok(!loc.includes('eyJ'), 'JWT는 브라우저로 오지 않아, 주소창과 브라우저 기록에 토큰이 남지 않습니다.', { h: 'Location' });
+        ok(loc.includes('/sso/enter?ticket='), '주소에는 ticket 하나만 붙습니다. 60초 안에 한 번만 쓸 수 있습니다.', { h: 'Location', param: 'ticket' });
+        ok(!loc.includes('eyJ'), 'JWT는 주소창에도, 브라우저 기록에도 남지 않습니다.', { h: 'Location' });
       }
       break;
     }
     case 'enter': {
       const cookie = reqHeader(ex, 'Cookie') || '';
-      ok(cookie.includes('SSO_NONCE='), '브라우저가 SSO_NONCE 쿠키를 함께 보냅니다. books-sso는 이 값을 JWT의 nonce와 비교합니다.', { side: 'req', h: 'Cookie' });
-      if (ex.status === 302) ok(!!setCookie(ex, 'JSESSIONID'), 'nonce가 맞아 books-sso 로그인 세션을 만들었습니다.', { side: 'res', h: 'Set-Cookie', has: 'JSESSIONID' });
-      ok((setCookie(ex, 'SSO_NONCE') || '').includes('Max-Age=0'), 'SSO_NONCE는 바로 지웁니다. nonce가 맞든 틀리든 다시 쓸 수 없습니다.', { side: 'res', h: 'Set-Cookie', has: 'SSO_NONCE' });
+      ok(cookie.includes('SSO_NONCE='), 'SSO_NONCE 쿠키를 JWT의 nonce와 비교합니다.', { side: 'req', h: 'Cookie' });
+      if (ex.status === 302) ok(!!setCookie(ex, 'JSESSIONID'), '같으면 books-sso 로그인 세션을 만듭니다.', { side: 'res', h: 'Set-Cookie', has: 'JSESSIONID' });
+      ok((setCookie(ex, 'SSO_NONCE') || '').includes('Max-Age=0'), 'SSO_NONCE는 바로 지워 다시 쓸 수 없습니다.', { side: 'res', h: 'Set-Cookie', has: 'SSO_NONCE' });
       break;
     }
     case 'oidcStart': {
       const loc = locOf(ex) || '';
-      info('state: 돌아온 응답이 내가 보낸 요청의 것인지 확인하는 값입니다(CSRF 방지).', { h: 'Location', param: 'state' });
-      info('nonce: ID 토큰에 그대로 담겨 와야 하는 값입니다. 2단계의 nonce와는 다른 값입니다.', { h: 'Location', param: 'nonce' });
-      ok(param(loc, 'code_challenge_method') === 'S256', 'code_challenge: PKCE(S256)입니다. 인가 코드를 가로채도 code_verifier 없이는 토큰으로 바꿀 수 없습니다.',
+      info('state: 돌아온 응답이 내 요청의 것인지 확인합니다.', { h: 'Location', param: 'state' });
+      info('nonce: ID 토큰에 그대로 돌아와야 하는 값입니다.', { h: 'Location', param: 'nonce' });
+      ok(param(loc, 'code_challenge_method') === 'S256', 'code_challenge: 코드를 가로채도 토큰으로 못 바꾸게 합니다. (PKCE)',
         { h: 'Location', param: ['code_challenge', 'code_challenge_method'] });
       break;
     }
     case 'authorize': {
       const loc = locOf(ex) || '';
-      ok(!!param(loc, 'code'), '로그인 화면 없이 바로 인가 코드를 돌려줍니다. 6단계에서 만든 세션으로 직원을 알아봤습니다.', { h: 'Location', param: 'code' });
-      ok(param(loc, 'state') === param(oidcLoc, 'state'), '돌려받은 state가 앞 단계에서 보낸 값과 같습니다.', { h: 'Location', param: 'state' });
+      ok(!!param(loc, 'code'), '로그인 화면 없이 code를 돌려줍니다.', { h: 'Location', param: 'code' });
+      ok(param(loc, 'state') === param(oidcLoc, 'state'), 'state는 보낸 값 그대로 돌아옵니다.', { h: 'Location', param: 'state' });
       break;
     }
     case 'callback': {
-      info('인가 코드와 state를 주소에 담아 books-service로 돌아갑니다.', { query: ['code', 'state'] });
-      ok((reqHeader(ex, 'Cookie') || '').includes('JSESSIONID'), 'books-service 세션 쿠키가 함께 갑니다. 이 세션에 state와 code_verifier가 있습니다.', { side: 'req', h: 'Cookie' });
+      info('주소에 code와 state가 실려 있습니다.', { query: ['code', 'state'] });
+      ok((reqHeader(ex, 'Cookie') || '').includes('JSESSIONID'), '세션 쿠키도 함께 갑니다. 이 세션에 state와 code_verifier가 있습니다.', { side: 'req', h: 'Cookie' });
       break;
     }
     case 'token': {
       const tok = d.exchanges.find((e) => e.url.includes('/oauth2/token'));
       if (tok) {
-        ok((reqHeader(tok, 'Authorization') || '').startsWith('Basic '), '클라이언트 인증(Basic)으로, 등록된 클라이언트만 토큰을 받습니다.', { h: 'Authorization' });
-        ok((tok.requestBody || '').includes('code_verifier='), '인가 코드와 함께 PKCE code_verifier를 보냅니다.', { side: 'req', param: ['code', 'code_verifier'] });
+        ok((reqHeader(tok, 'Authorization') || '').startsWith('Basic '), '등록된 클라이언트임을 Basic 인증으로 밝힙니다.', { h: 'Authorization' });
+        ok((tok.requestBody || '').includes('code_verifier='), 'code와 code_verifier를 함께 보냅니다.', { side: 'req', param: ['code', 'code_verifier'] });
       }
       const idt = tokenOf('token', 'id_token');
       if (idt) {
-        ok(idt.claims.nonce === param(oidcLoc, 'nonce'), 'ID 토큰의 nonce가 인가 요청 때 보낸 값과 같습니다.', { tab: 'jwt', label: 'id_token', claim: 'nonce' });
-        info('ID 토큰의 sub는 사번이 아니라 books-sso가 회사·사번 묶음마다 만든 계정 ID입니다.', { tab: 'jwt', label: 'id_token', claim: 'sub' });
+        ok(idt.claims.nonce === param(oidcLoc, 'nonce'), 'ID 토큰의 nonce가 7단계 값과 같습니다.', { tab: 'jwt', label: 'id_token', claim: 'nonce' });
+        info('sub는 사번이 아니라 books-sso 계정 ID입니다.', { tab: 'jwt', label: 'id_token', claim: 'sub' });
       }
       break;
     }
     case 'session': {
       const before = cookieValue(reqHeader(ex, 'Cookie'), 'JSESSIONID');
       const after = cookieValue(setCookie(ex, 'JSESSIONID'), 'JSESSIONID');
-      if (after) ok(before !== after, '로그인 전 세션 ID를 버리고 새 세션 ID를 줍니다(세션 고정 방지).', { side: 'res', h: 'Set-Cookie' });
-      ok(!(d.cookies || []).some((c) => c.value.startsWith('eyJ')), '브라우저 쿠키에는 토큰이 없습니다.', { tab: 'jar' });
+      if (after) ok(before !== after, '세션 ID를 새로 줍니다. (세션 고정 방지)', { side: 'res', h: 'Set-Cookie' });
+      ok(!(d.cookies || []).some((c) => c.value.startsWith('eyJ')), '쿠키에 토큰은 없습니다.', { tab: 'jar' });
       break;
     }
     case 'home': {
-      if (ex.status === 302) info('처음 들어온 직원이라 약관 동의 화면으로 보냅니다.', { h: 'Location' });
-      else ok(ex.status === 200, '이미 동의한 직원이라 바로 첫 화면이 열립니다. 약관 동의는 건너뜁니다.', { status: true });
+      if (ex.status === 302) info('처음 온 직원이라 약관 동의로 보냅니다.', { h: 'Location' });
+      else ok(ex.status === 200, '이미 동의한 직원이라 바로 열립니다.', { status: true });
       break;
     }
     case 'consent': {
       const post = d.exchanges.find((e) => e.method === 'POST');
-      if (post) ok(post.status === 302, '필수 약관에 동의해 회원으로 저장하고 첫 화면으로 갑니다.', { method: 'POST', status: true });
+      if (post) ok(post.status === 302, '필수 약관에 동의하면 첫 화면으로 갑니다.', { method: 'POST', status: true });
       else info('필수 약관에만 동의하고 계속합니다.');
       break;
     }
@@ -667,6 +651,12 @@ function routeHtml(step) {
     ${step.s2s ? '<span class="tag-s2s">서버 간 · 브라우저에 안 보임</span>' : ''}</div>`;
 }
 
+/* "state: 설명 (용어)"처럼 쓴 문장에서 앞의 이름은 굵게, 끝의 괄호 용어는 작은 꼬리표로 보여 준다 */
+function pointHtml(text) {
+  const m = text.match(/^(?:([\w_]+): )?(.*?)(?: \(([^)]+)\))?$/);
+  return `${m[1] ? `<b class="term">${esc(m[1])}</b> ` : ''}${esc(m[2])}${m[3] ? ` <span class="tag">${esc(m[3])}</span>` : ''}`;
+}
+
 function renderStep() {
   const step = STEPS[S.cur];
   const groupOf = (i) => { for (let k = i; k >= 0; k--) if (STEPS[k].group) return STEPS[k].group; return ''; };
@@ -676,8 +666,8 @@ function renderStep() {
   // 정상 흐름에서는 늘 맞으므로 표시하지 않고, 실제 값이 예상과 다를 때만 알린다
   const pill = { bad: '<span class="pill bad" title="실제로 오간 값이 이 설명과 다릅니다">✕ 예상과 다름</span>' };
   const checkItems = items.map((c) => (c.n
-    ? `<li class="${c.cls}" data-mk="${c.n}" tabindex="0" role="button" title="데이터에서 ${c.n}번 위치로 갑니다"><span class="mk">${c.n}</span><span class="txt">${esc(c.text)}</span>${pill[c.cls] || ''}</li>`
-    : `<li class="${c.cls}"><span class="mk none"></span><span class="txt">${esc(c.text)}</span>${pill[c.cls] || ''}</li>`)).join('');
+    ? `<li class="${c.cls}" data-mk="${c.n}" tabindex="0" role="button" title="데이터에서 ${c.n}번 위치로 갑니다"><span class="mk">${c.n}</span><span class="txt">${pointHtml(c.text)}</span>${pill[c.cls] || ''}</li>`
+    : `<li class="${c.cls}"><span class="mk none"></span><span class="txt">${pointHtml(c.text)}</span>${pill[c.cls] || ''}</li>`)).join('');
 
   $('#main').innerHTML = `
     <div class="step-head">
@@ -690,11 +680,8 @@ function renderStep() {
     ${finished ? `<div class="done-box"><h3>로그인 완료</h3><p>${esc(S.run.employee.name)}님이 books-service 첫 화면에 들어왔습니다. 브라우저에는 세션 쿠키만 있고, 토큰은 서버에만 있습니다.</p>
       <button type="button" class="btn primary" data-again="same">${S.data.consent ? '같은 직원으로 한 번 더 (약관 동의가 건너뛰어지는지 보기)' : '같은 직원으로 한 번 더'}</button>
       <button type="button" class="btn" data-again="other">다른 직원 고르기</button></div>` : ''}
-    <section class="lead">
-      <p class="key">${esc(KEYS[step.id])}</p>
-      <p class="explain">${esc(step.explain)}</p>
-    </section>
-    ${checkItems ? `<section class="points"><h3>이 단계에서 볼 곳</h3><p class="cap">번호는 실제 데이터에서 같은 번호가 붙은 위치입니다. 누르면 그 위치로 갑니다.</p><ul class="checks">${checkItems}</ul></section>` : ''}
+    <p class="key">${esc(step.key)}</p>
+    ${checkItems ? `<ol class="checks">${checkItems}</ol>` : ''}
     ${navHtml()}
     ${attacksHtml(step.id)}`;
 

@@ -94,18 +94,17 @@ body:not(.stepping) .ref { display: none; }
 .route { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 13px; }
 .route .node { border: 1px solid var(--line); border-radius: 999px; padding: 1px 10px; background: var(--bg); }
 .route .arrow { color: var(--muted); }
-.lead { margin: 22px 0 18px; padding: 16px 18px; border-left: 4px solid var(--accent); background: var(--accent-soft); border-radius: 0 10px 10px 0; }
-.lead .key { font-size: 18px; font-weight: 700; line-height: 1.5; margin: 0 0 8px; }
-.lead .explain { margin: 0; font-size: 15px; color: var(--fg); }
-.points h3 { font-size: 15px; margin: 0; font-weight: 700; }
-.points .cap { margin: 2px 0 10px; font-size: 13px; color: var(--muted); }
-.checks { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
-.checks li { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--line); font-size: 15px; }
+/* 한 줄 요약과 번호 목록을 상자 없이 한 흐름으로 놓아, 위에서 아래로 읽기만 하면 되게 한다 */
+.main > .key { font-size: 21px; font-weight: 700; line-height: 1.5; margin: 26px 0 18px; max-width: 34em; }
+.checks { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; }
+.checks li { display: flex; gap: 12px; align-items: flex-start; padding: 8px 10px; margin: 0 -10px; border-radius: 8px; font-size: 16px; line-height: 1.55; }
 .checks li[data-mk] { cursor: pointer; }
-.checks li[data-mk]:hover, .checks li.lit { border-color: var(--mk); background: var(--mk-soft); }
+.checks li[data-mk]:hover, .checks li.lit { background: var(--mk-soft); }
 .checks li .txt { flex: 1; }
-.checks li.bad { border-color: var(--bad); background: var(--bad-soft); }
-.checks li > .mk { margin-top: 2px; }
+.checks li.bad { background: var(--bad-soft); }
+.checks .term { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 15px; }
+.checks .tag { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; white-space: nowrap; }
+.checks li > .mk { margin-top: 3px; }
 .mk.none { visibility: hidden; }
 .pill { flex: none; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 1px 8px; margin-top: 2px; white-space: nowrap; }
 .pill.bad { color: #fff; background: var(--bad); }
