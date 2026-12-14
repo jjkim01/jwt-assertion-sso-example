@@ -125,6 +125,27 @@ class DemoService {
 	}
 
 	/**
+	 * 로그인을 마친 직원의 브라우저로 전자책 서비스의 동의 철회를 보낸다. 다음에 같은 직원으로 들어오면 동의 화면이 다시 나온다.
+	 */
+	List<Exchange> withdraw(String id) {
+		DemoRun run = run(id);
+		synchronized (run) {
+			if (run.next != null || !run.entered) {
+				throw new ResponseStatusException(HttpStatus.CONFLICT, "로그인을 마친 뒤에 동의를 철회할 수 있습니다");
+			}
+			URI home = properties.booksServiceUrl().resolve("/");
+			Browser.Response page = run.browser.get(home);
+			String csrf = Html.csrfToken(page.body())
+					.orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_GATEWAY, "전자책 서비스 첫 화면을 읽지 못했습니다"));
+			Browser.Response withdrawn = run.browser.post(home.resolve("/withdraw"), Map.of("_csrf", csrf));
+			if (withdrawn.status() != 302) {
+				throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "동의를 철회하지 못했습니다");
+			}
+			return List.of(page.exchange(), withdrawn.exchange());
+		}
+	}
+
+	/**
 	 * 포털 로그인 화면에서 CSRF 토큰을 받아 로그인하고, 포털 첫 화면에서 바로가기 주소를 읽는다.
 	 */
 	static URI logIn(Browser browser, DemoProperties.Portal portal, Html.Employee employee, List<Exchange> out) {

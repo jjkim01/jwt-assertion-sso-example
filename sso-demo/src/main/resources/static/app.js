@@ -196,6 +196,22 @@ async function begin(portal, employee) {
   render(true);
 }
 
+/* 로그인을 마친 직원의 동의를 전자책 서비스에서 철회하고, 같은 직원으로 다시 시작해 약관 동의 단계를 보여 준다 */
+async function withdrawAndBegin() {
+  if (S.busy) return;
+  S.busy = true; S.error = null; render();
+  try {
+    await api('POST', `/api/runs/${S.run.id}/withdraw`);
+  } catch (e) {
+    S.busy = false;
+    if (e.status === 404) S.lost = true; else S.error = e.message;
+    render();
+    return;
+  }
+  S.busy = false;
+  begin(S.run.portal, S.run.employee.id);
+}
+
 function reset() {
   S.run = null; S.data = {}; S.failed = null; S.cur = -1; S.reached = -1; S.state = 'idle'; S.next = null; S.error = null; S.attacks = {}; S.practiceOpen = false; S.lost = false;
 }
@@ -757,6 +773,7 @@ function renderStep() {
       <button type="button" class="btn" data-again="other">처음부터</button></div></div>` : ''}
     ${finished ? `<div class="done-box"><h3>로그인 완료</h3><p>${esc(S.run.employee.name)}님이 books-service 첫 화면에 들어왔습니다. 브라우저에는 세션 쿠키만 있고, 토큰은 서버에만 있습니다.</p>
       <button type="button" class="btn primary" data-again="same">${S.data.consent ? '같은 직원으로 한 번 더 (약관 동의가 건너뛰어지는지 보기)' : '같은 직원으로 한 번 더'}</button>
+      ${S.data.consent ? '' : '<button type="button" class="btn" data-again="withdraw" title="전자책 서비스에서 이 직원의 동의를 철회한 뒤 같은 직원으로 다시 시작합니다">동의를 철회하고 약관 동의부터 다시 보기</button>'}
       <button type="button" class="btn" data-again="other">처음부터</button></div>` : ''}
     <p class="key">${esc(step.key)}</p>
     ${timerHtml(step)}
@@ -778,6 +795,7 @@ function renderStep() {
   $('#main').querySelector('.practice')?.addEventListener('toggle', (e) => { S.practiceOpen = e.target.open; });
   $('#main').querySelectorAll('[data-again]').forEach((b) => b.addEventListener('click', () => {
     if (b.dataset.again === 'same') begin(S.run.portal, S.run.employee.id);
+    else if (b.dataset.again === 'withdraw') withdrawAndBegin();
     else restart();
   }));
   renderRef(items);
