@@ -843,7 +843,7 @@ function attacksHtml(id) {
       result = `<div class="verdict">${verdict(def, st.view)}${changedHtml(r)}<details class="raw"><summary>참고: ${count}</summary>${detail}</details></div>`;
     }
     return `<div class="attack"><div class="attack-row"><div class="what"><b>${gloss(def.title)}</b><span>${gloss(def.what)}</span><span class="harm">통과하면: ${gloss(def.harm)}</span></div>
-      <button type="button" class="btn" data-attack="${def.kind}" ${st.busy ? 'disabled' : ''}>${st.busy ? '보내는 중…' : st.view ? '다시 보내기' : '보내 보기'}</button></div>${result}</div>`;
+      <button type="button" class="btn${st.view ? '' : ' tonal'}" data-attack="${def.kind}" ${st.busy ? 'disabled' : ''}>${st.busy ? '보내는 중…' : st.view ? '다시 보내기' : '보내 보기'}</button></div>${result}</div>`;
   }).join('');
   return `<details class="practice" ${S.practiceOpen ? 'open' : ''}><summary><span class="eyebrow">선택 실습</span>
       <b>이 단계에서 공격해 보기</b><span class="count">${tried} / ${box.list.length} 시도</span></summary>
