@@ -33,34 +33,47 @@ const CHECK_NAMES = {
   replayed: 'jti 재사용 확인', malformed: '형식 확인',
 };
 
-/* key: 이 단계에서 일어나는 일을 한 문장으로. 단계 화면에서 제목 바로 아래에 크게 보인다 */
+/* key: 이 단계에서 일어나는 일을 한 문장으로. 단계 화면에서 제목 바로 아래에 크게 보인다. why: 그렇게 하는 이유 */
 const STEPS = [
   { id: 'login', group: '준비', title: '포털 로그인', route: '브라우저 → {portal}',
-    key: '직원이 회사 포털에 로그인합니다. 포털이 직원을 알아야 JWT를 서명해 줄 수 있습니다.' },
+    key: '직원이 회사 포털에 로그인합니다.',
+    why: '포털이 직원을 알아야 JWT에 서명해 보증할 수 있습니다. 이 로그인 하나로 바깥 서비스까지 들어가는 것이 목표입니다.' },
   { id: 'start', group: '1부 · 회사가 직원을 보증 (JWT Assertion)', title: 'nonce 발급', route: '브라우저 → books-sso',
-    key: 'books-sso가 1회용 nonce를 만들어 두 곳에 똑같이 넣습니다.' },
+    key: 'books-sso가 1회용 nonce를 만들어 두 곳에 똑같이 넣습니다.',
+    why: '두 곳에 같은 값을 두면, 나중에 진입 주소를 연 브라우저가 이 흐름을 시작한 그 브라우저인지 맞춰 볼 수 있습니다(6단계).' },
   { id: 'issue', title: 'nonce 들고 포털로', route: '브라우저 → {portal}', part: 'request',
-    key: '브라우저가 nonce를 들고 포털로 갑니다.' },
+    key: '브라우저가 nonce를 들고 포털로 갑니다.',
+    why: '포털은 이 nonce를 JWT에 넣어, 이 보증이 어느 로그인 시도를 위한 것인지 묶어 둡니다.' },
   { id: 'assertion', title: 'JWT 전달', route: '{portal} 서버 → books-sso', s2s: true,
-    key: '포털 서버가 서명한 JWT를 books-sso에 직접 보냅니다. 브라우저는 이 요청을 모릅니다.' },
+    key: '포털 서버가 서명한 JWT를 books-sso에 직접 보냅니다.',
+    why: 'JWT가 브라우저를 거치면 주소, 방문 기록, 확장 프로그램에 남아 가로채일 수 있습니다. 서버끼리 보내 브라우저에는 보이지 않게 합니다.' },
   { id: 'toEntry', title: '진입 주소로 보냄', route: '{portal} → 브라우저', part: 'response',
-    key: '브라우저는 토큰이 아니라 1회용 진입 주소만 받습니다.' },
+    key: '브라우저는 토큰이 아니라 1회용 진입 주소만 받습니다.',
+    why: '진입 주소는 60초 안에 한 번만 쓸 수 있어, 새어 나가도 다시 쓸 수 없습니다.' },
   { id: 'enter', title: '진입 주소 열기', route: '브라우저 → books-sso',
-    key: '진입 주소를 연 브라우저가 처음 시작한 그 브라우저인지 확인합니다.' },
+    key: '진입 주소를 연 브라우저가 처음 시작한 그 브라우저인지 확인합니다.',
+    why: '남이 받은 진입 주소를 이 브라우저가 열면 남의 계정으로 로그인될 수 있습니다(로그인 CSRF). 쿠키의 nonce가 JWT에 담겨 온 nonce와 맞아야 통과합니다.' },
   { id: 'oidcStart', group: '2부 · 전자책 서비스에 로그인 (OIDC)', title: 'OIDC 로그인 시작', route: '브라우저 → books-service',
-    key: '여기부터 표준 OIDC입니다. books-service가 books-sso에 로그인을 요청합니다.' },
+    key: 'books-service가 books-sso에 "이 사람 누구인가요?"를 묻기 시작합니다.',
+    why: 'books-sso에 로그인된 것과 books-service에 로그인된 것은 다릅니다. 세션은 서버마다 따로라, books-service는 표준 OIDC로 books-sso에 물어 자기 세션을 만듭니다.' },
   { id: 'authorize', title: '인가 요청', route: '브라우저 → books-sso',
-    key: 'books-sso는 이미 로그인된 직원에게 바로 인가 코드를 줍니다.' },
+    key: 'books-sso는 이미 로그인된 직원에게 바로 인가 코드를 줍니다.',
+    why: 'books-sso 세션이 이미 있어 비밀번호를 다시 묻지 않습니다. 이것이 한 번 로그인으로 여러 서비스에 들어가는 SSO입니다.' },
   { id: 'callback', title: '인가 코드 전달', route: '브라우저 → books-service', part: 'request',
-    key: '브라우저가 인가 코드를 books-service에 넘깁니다.' },
+    key: '브라우저가 인가 코드를 books-service에 넘깁니다.',
+    why: 'books-service는 state가 자기가 보낸 값과 같은지 보고, 다른 곳에서 만든 응답을 끼워 넣지 못하게 합니다.' },
   { id: 'token', title: '토큰 교환', route: 'books-service 서버 → books-sso', s2s: true,
-    key: '인가 코드를 토큰으로 바꿉니다. 서버끼리만 주고받습니다.' },
+    key: '인가 코드를 토큰으로 바꿉니다.',
+    why: '인가 코드는 브라우저 주소에 실려 새어 나갈 수 있습니다. 그래서 books-service만 아는 클라이언트 비밀과 code_verifier가 함께 있어야 토큰을 줍니다.' },
   { id: 'session', title: '세션 쿠키 발급', route: 'books-service → 브라우저', part: 'response',
-    key: '로그인이 끝났습니다. 브라우저에는 세션 쿠키만 남습니다.' },
+    key: '로그인이 끝났습니다. 브라우저에는 세션 쿠키만 남습니다.',
+    why: '토큰은 서버 세션에만 두고 브라우저에는 세션 ID만 줍니다. 브라우저에서 돌아가는 스크립트가 토큰을 훔칠 수 없습니다.' },
   { id: 'home', group: '서비스 이용', title: '서비스 첫 화면', route: '브라우저 → books-service',
-    key: '로그인한 직원으로 서비스 첫 화면을 엽니다.' },
+    key: '로그인한 직원으로 서비스 첫 화면을 엽니다.',
+    why: '이제부터는 세션 쿠키만으로 로그인 상태가 이어집니다. 다시 들어온 직원은 바로 이 화면을 봅니다.' },
   { id: 'consent', title: '약관 동의 (처음 한 번)', route: '브라우저 → books-service',
-    key: '개인정보 동의는 회사가 대신할 수 없어, 처음 온 직원에게 직접 받습니다.' },
+    key: '처음 온 직원에게 개인정보 처리 동의를 직접 받습니다.',
+    why: '회사는 직원이 누구인지 보증할 수 있지만, 전자책 회사가 개인정보를 처리하는 데 대한 동의는 본인만 할 수 있습니다.' },
 ];
 const INDEX = Object.fromEntries(STEPS.map((s, i) => [s.id, i]));
 
@@ -80,24 +93,24 @@ const ATTACKS = {
   assertion: {
     intro: '포털이 보낸 위 JWT를 바탕으로 값을 하나만 바꿔 books-sso에 직접 보냅니다. 바꾼 값 말고는 정상이 되도록 jti와 시각은 새로 넣습니다. 서명이 필요한 경우 시연 서비스가 포털의 서명 키 파일을 읽어 서명합니다(포털이 잘못 만든 JWT를 흉내 냅니다).',
     list: [
-      { kind: 'replay', title: '같은 JWT 다시 보내기', what: '가로챈 JWT를 그대로 다시 보냅니다.', expect: 'replayed' },
-      { kind: 'alg-none', title: '서명 없는 JWT (alg: none)', what: '헤더를 none으로 바꾸고 서명을 뺍니다.', expect: 'invalid_signature' },
-      { kind: 'other-company-key', title: '다른 회사 키로 서명', what: 'iss는 그대로 두고 다른 회사의 키로 서명합니다(다른 회사 행세).', expect: 'invalid_signature' },
-      { kind: 'wrong-audience', title: '다른 서비스용 JWT', what: 'aud를 다른 서비스 주소로 바꿉니다.', expect: 'wrong_audience' },
-      { kind: 'expired', title: '만료된 JWT', what: 'exp를 2분 전으로 바꿉니다.', expect: 'expired' },
-      { kind: 'unknown-issuer', title: '등록되지 않은 발급자', what: 'iss를 계약하지 않은 회사로 바꿉니다.', expect: 'unregistered_issuer' },
+      { kind: 'replay', title: '같은 JWT 다시 보내기', what: '가로챈 JWT를 그대로 다시 보냅니다.', harm: 'JWT를 한 번 가로챈 사람이 그 직원으로 몇 번이고 로그인합니다.', expect: 'replayed' },
+      { kind: 'alg-none', title: '서명 없는 JWT (alg: none)', what: '헤더를 none으로 바꾸고 서명을 뺍니다.', harm: '키가 없어도 아무나 JWT를 만들어 어떤 직원으로든 로그인합니다.', expect: 'invalid_signature' },
+      { kind: 'other-company-key', title: '다른 회사 키로 서명', what: 'iss는 그대로 두고 다른 회사의 키로 서명합니다(다른 회사 행세).', harm: '한 회사가 다른 회사 직원인 척하며 그 회사 계정으로 로그인합니다.', expect: 'invalid_signature' },
+      { kind: 'wrong-audience', title: '다른 서비스용 JWT', what: 'aud를 다른 서비스 주소로 바꿉니다.', harm: '다른 서비스에 보낸 JWT를 가져와 이 서비스에 로그인합니다.', expect: 'wrong_audience' },
+      { kind: 'expired', title: '만료된 JWT', what: 'exp를 2분 전으로 바꿉니다.', harm: '오래전에 새어 나간 JWT도 언제까지나 쓸 수 있습니다.', expect: 'expired' },
+      { kind: 'unknown-issuer', title: '등록되지 않은 발급자', what: 'iss를 계약하지 않은 회사로 바꿉니다.', harm: '계약하지 않은 곳이 자기 키로 JWT를 만들어 들어옵니다.', expect: 'unregistered_issuer' },
     ],
   },
   toEntry: {
     intro: '로그인 CSRF: 공격자가 자기 계정으로 받은 진입 주소를 직원이 열게 하면(링크, 이미지 태그 등) 직원 브라우저가 공격자 계정으로 로그인될 수 있습니다. 공격자는 직원이 그 계정에서 하는 일을 보게 됩니다.',
     list: [
-      { kind: 'login-csrf', title: '공격자의 진입 주소를 이 브라우저에서 열기', what: '공격자(company-a의 다른 직원)가 흐름을 시작해 진입 주소를 얻고, 그 주소를 이 직원의 브라우저가 엽니다. 진행 중인 흐름이 깨지지 않게 이 브라우저의 쿠키 복사본으로 엽니다.', status: 403, check: 'nonce 확인' },
+      { kind: 'login-csrf', title: '공격자의 진입 주소를 이 브라우저에서 열기', what: '공격자(company-a의 다른 직원)가 흐름을 시작해 진입 주소를 얻고, 그 주소를 이 직원의 브라우저가 엽니다. 진행 중인 흐름이 깨지지 않게 이 브라우저의 쿠키 복사본으로 엽니다.', harm: '직원이 공격자 계정에 로그인된 줄 모르고 쓰고, 공격자는 그 계정에 남은 기록을 봅니다.', status: 403, check: 'nonce 확인' },
     ],
   },
   enter: {
     intro: '진입 주소가 브라우저 기록, 로그, 공유한 화면에 남아도 다시 쓸 수 없는지 봅니다.',
     list: [
-      { kind: 'reuse-entry', title: '같은 진입 주소 다시 열기', what: '방금 연 진입 주소를 한 번 더 엽니다.', status: 400, check: '1회용 ticket 확인' },
+      { kind: 'reuse-entry', title: '같은 진입 주소 다시 열기', what: '방금 연 진입 주소를 한 번 더 엽니다.', harm: '방문 기록이나 화면 공유에 남은 진입 주소로 다른 사람이 그 직원으로 로그인합니다.', status: 400, check: '1회용 ticket 확인' },
     ],
   },
 };
@@ -758,7 +771,7 @@ function attacksHtml(id) {
       const count = st.view.preparation.length ? `공격자가 준비한 요청 ${st.view.preparation.length}개와 공격 요청·응답` : '보낸 요청·응답과 JWT';
       result = `<div class="verdict">${verdict(def, st.view)}${changedHtml(r)}<details class="raw"><summary>참고: ${count}</summary>${detail}</details></div>`;
     }
-    return `<div class="attack"><div class="attack-row"><div class="what"><b>${gloss(def.title)}</b><span>${gloss(def.what)}</span></div>
+    return `<div class="attack"><div class="attack-row"><div class="what"><b>${gloss(def.title)}</b><span>${gloss(def.what)}</span><span class="harm">통과하면: ${gloss(def.harm)}</span></div>
       <button type="button" class="btn" data-attack="${def.kind}" ${st.busy ? 'disabled' : ''}>${st.busy ? '보내는 중…' : st.view ? '다시 보내기' : '보내 보기'}</button></div>${result}</div>`;
   }).join('');
   return `<details class="practice" ${S.practiceOpen ? 'open' : ''}><summary><span class="eyebrow">선택 실습</span>
@@ -891,6 +904,7 @@ function renderStep() {
       ${S.data.consent ? '' : '<button type="button" class="btn" data-again="withdraw" title="전자책 서비스에서 이 직원의 동의를 철회한 뒤 같은 직원으로 다시 시작합니다">동의를 철회하고 약관 동의부터 다시 보기</button>'}
       <button type="button" class="btn" data-again="other">처음부터</button></div>` : ''}
     <p class="key">${gloss(step.key)}</p>
+    ${step.why ? `<p class="why"><b>왜?</b> ${gloss(step.why)}</p>` : ''}
     ${timerHtml(step)}
     ${checkItems ? `<ol class="checks">${checkItems}</ol>` : ''}
     ${navHtml()}
