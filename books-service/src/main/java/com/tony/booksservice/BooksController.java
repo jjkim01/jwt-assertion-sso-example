@@ -22,11 +22,17 @@ class BooksController {
 	/**
 	 * 예제 화면에 보여 줄 책. 저작권 보호 기간이 끝난 작품이다.
 	 */
-	private static final List<String> BOOKS = List.of(
-			"운수 좋은 날 (현진건)",
-			"메밀꽃 필 무렵 (이효석)",
-			"진달래꽃 (김소월)",
-			"날개 (이상)");
+	private static final List<Book> BOOKS = List.of(
+			new Book("운수 좋은 날", "현진건", 72),
+			new Book("메밀꽃 필 무렵", "이효석", 35),
+			new Book("진달래꽃", "김소월", 100),
+			new Book("날개", "이상", 8));
+
+	/**
+	 * @param progress 읽은 정도(%). 화면의 진행 막대에 쓴다
+	 */
+	record Book(String title, String author, int progress) {
+	}
 
 	private final MemberStore members;
 
@@ -54,6 +60,7 @@ class BooksController {
 			return "redirect:/";
 		}
 		model.addAttribute("name", user.getFullName());
+		model.addAttribute("company", user.getClaimAsString("company"));
 		return "consent";
 	}
 
@@ -68,6 +75,7 @@ class BooksController {
 		if (!terms) {
 			response.setStatus(HttpStatus.BAD_REQUEST.value());
 			model.addAttribute("name", user.getFullName());
+			model.addAttribute("company", user.getClaimAsString("company"));
 			model.addAttribute("error", "서비스 이용 약관에 동의해야 전자책 서비스를 쓸 수 있습니다.");
 			return "consent";
 		}

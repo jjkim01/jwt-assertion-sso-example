@@ -2,24 +2,47 @@
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <head>
 <meta charset="utf-8">
-<title>전자책 서비스</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>내 서재 · 북스</title>
+<style th:replace="~{fragments :: style}"></style>
 <style>
-body { font-family: system-ui, sans-serif; max-width: 640px; margin: 48px auto; padding: 0 16px; color: #1f2328; }
-li { padding: 6px 0; }
-.withdraw { margin-top: 40px; padding-top: 16px; border-top: 1px solid #d0d7de; color: #57606a; font-size: 14px; }
-.withdraw button { padding: 8px 14px; border: 1px solid #d0d7de; border-radius: 6px; background: #f6f8fa; cursor: pointer; }
+.hello { font-size: 22px; font-weight: 800; margin: 0 0 4px; }
+.sub { color: var(--muted); margin: 0 0 24px; font-size: 14px; }
+.shelf-title { font-size: 16px; font-weight: 800; margin: 0 0 14px; }
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
+.book { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.cover { height: 150px; border-radius: 6px; display: flex; flex-direction: column; justify-content: flex-end; padding: 12px; color: #fff; font-weight: 800; font-size: 15px; line-height: 1.3; box-shadow: inset -6px 0 0 rgba(0, 0, 0, .12); }
+.cover small { display: block; font-weight: 500; font-size: 12px; opacity: .85; margin-top: 4px; }
+.book:nth-child(4n+1) .cover { background: linear-gradient(160deg, #7c2d12, #c2410c); }
+.book:nth-child(4n+2) .cover { background: linear-gradient(160deg, #14532d, #15803d); }
+.book:nth-child(4n+3) .cover { background: linear-gradient(160deg, #831843, #db2777); }
+.book:nth-child(4n+4) .cover { background: linear-gradient(160deg, #1e293b, #475569); }
+.meta { margin-top: 10px; font-size: 13px; color: var(--muted); }
+.bar { height: 5px; background: var(--line); border-radius: 999px; overflow: hidden; margin-top: 6px; }
+.bar i { display: block; height: 100%; background: var(--brand); }
+.withdraw { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.withdraw p { margin: 0; }
+.withdraw button { flex: none; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--muted); cursor: pointer; }
+@media (max-width: 720px) { .shelf { grid-template-columns: repeat(2, 1fr); } .withdraw { flex-direction: column; align-items: flex-start; } }
 </style>
 </head>
 <body>
-<h1>전자책 서비스</h1>
-<p><strong th:text="${name}">홍길동</strong>님, 환영합니다. (<span th:text="${company}">company-a</span> 복지 혜택)</p>
-<h2>내 서재</h2>
-<ul>
-	<li th:each="book : ${books}" th:text="${book}">운수 좋은 날</li>
-</ul>
-<form class="withdraw" method="post" th:action="@{/withdraw}">
-	<p>동의를 철회하면 이 서비스의 회원 정보를 지웁니다. 다시 들어오면 약관 동의를 새로 받습니다.</p>
-	<button type="submit">동의 철회</button>
-</form>
+<header th:replace="~{fragments :: top}"></header>
+<main>
+	<p class="hello"><span th:text="${name}">홍길동</span>님, 오늘도 좋은 책과 함께하세요.</p>
+	<p class="sub">회사 복지 혜택으로 모든 책을 무료로 읽을 수 있습니다.</p>
+	<h2 class="shelf-title">내 서재</h2>
+	<div class="shelf">
+		<div class="book" th:each="book : ${books}">
+			<div class="cover"><span th:text="${book.title}">운수 좋은 날</span><small th:text="${book.author}">현진건</small></div>
+			<div class="meta"><span th:text="${book.progress == 100} ? '다 읽음' : ${book.progress} + '% 읽음'">72% 읽음</span>
+				<div class="bar"><i th:style="|width: ${book.progress}%|"></i></div></div>
+		</div>
+	</div>
+	<form class="withdraw" method="post" th:action="@{/withdraw}">
+		<p>동의를 철회하면 이 서비스의 회원 정보를 지웁니다. 다시 들어오면 약관 동의를 새로 받습니다.</p>
+		<button type="submit">동의 철회</button>
+	</form>
+</main>
 </body>
 </html>
