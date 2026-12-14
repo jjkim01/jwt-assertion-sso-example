@@ -36,6 +36,7 @@ Spring Authorization Server는 OAuth 2.0과 OIDC의 기본 흐름을 제공하�
 - **발급자와 서명 키 바인딩**: JWT의 `iss`(발급한 회사)로 회사를 찾고, 그 회사에 등록된 공개키로만 서명을 확인합니다. 그래서 한 회사가 다른 회사 이름으로 JWT를 보내도 통과하지 못합니다.
 - **`nonce`로 로그인 CSRF 방지**: 로그인 CSRF는 공격자가 다른 사람의 브라우저를 공격자 계정으로 로그인시키는 공격입니다. `books-sso`가 흐름을 시작할 때 브라우저에 일회용 값(`nonce`)을 심고, 진입 주소를 열 때 JWT에 담겨 온 값과 같은지 확인합니다.
 - **서버 간 토큰 교환**: JWT와 액세스 토큰은 서버끼리만 주고받고, 브라우저에는 한 번만 쓸 수 있는 진입 주소만 넘깁니다. 그래서 토큰이 주소창이나 브라우저 기록에 남지 않습니다. 받은 토큰은 `books-service` 서버에만 두고, 브라우저와는 HttpOnly 세션 쿠키를 쓰는 세션 기반 로그인으로 이어집니다.
+- **표준 OIDC 로그인**: `books-service`는 OAuth 2.0 인가 코드 흐름(PKCE 포함) 위에 OIDC가 더한 `openid` scope, `nonce`, ID 토큰으로 로그인합니다. ID 토큰의 서명, `iss`, `aud`, `exp`, `nonce`는 Spring Security가 [OIDC Core](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation) 규칙대로 확인하고, 함께 받은 액세스 토큰은 로그인에 쓰지 않습니다.
 - **최초 로그인 시 자동 계정 생성(JIT 프로비저닝)**: 사용자 명단을 미리 받지 않고, 사용자가 처음 들어올 때 `iss`와 `sub`를 묶어 계정을 만듭니다. 개인정보 처리 동의는 회사가 대신할 수 없어서, 이때 `books-service`가 사용자에게 약관과 마케팅 동의를 한 번 받습니다.
 
 ## 아키텍처
@@ -59,13 +60,13 @@ sequenceDiagram
   S-->>U: 6. books-sso에 로그인하고 books-service로 보냄
   end
   rect rgba(11, 122, 111, 0.08)
-  Note over U,B: 2부 · 전자책 서비스에 로그인 (표준 OIDC, Spring 기능)
+  Note over U,B: 2부 · 전자책 서비스에 로그인 (OAuth 2.0 인가 코드 흐름 + OIDC, Spring 기능)
   U->>B: 7. 로그인 시작
   B-->>U: 7. state, nonce, PKCE 값을 담아 books-sso로 보냄
   U->>S: 8. 인가 요청 (이미 로그인되어 화면 없이 인가 코드 발급)
   S-->>U: 8. 인가 코드를 담아 books-service로 보냄
   U->>B: 9. 인가 코드 전달
-  B->>S: 10. 인가 코드를 토큰으로 교환 (서버 간)
+  B->>S: 10. 인가 코드를 ID 토큰과 액세스 토큰으로 교환 (서버 간)
   B-->>U: 11. 세션 쿠키 발급
   end
   U->>B: 12. 서비스 첫 화면 (처음 온 사용자는 13. 약관 동의)
@@ -145,7 +146,7 @@ http://demo.localhost:8000 을 열고 사용자를 고르면, 사번과 비밀�
 
 - **사용자 시점**: 단계마다 사용자 브라우저에 보이는 화면과 주소를 보여 줍니다. 사용자가 직접 하는 일은 포털 로그인, "전자책 바로가기" 클릭, 약관 동의 셋뿐입니다. 이 세 단계에서는 아래 버튼도 화면 속 버튼과 같은 이름과 색으로 바뀌고, 나머지 단계는 브라우저가 자동으로 이동합니다.
 - **근거 데이터**: 오른쪽에 그 단계에서 실제로 오간 요청, 응답, 쿠키, JWT를 보여 주고, 가운데 확인 항목과 같은 번호로 근거가 있는 줄을 짚습니다. 상태 코드, 헤더, JWT 클레임 옆에는 짧은 뜻이 붙어 있습니다.
-- **주소 풀이**: 브라우저가 지나가는 긴 주소를 파라미터별로 풀고, 각 파라미터를 OAuth 2.0, OIDC, PKCE 표준이 정했는지 이 예제가 정했는지 표시합니다.
+- **주소 풀이**: 브라우저가 지나가는 긴 주소를 파라미터별로 풀고, 각 파라미터를 OAuth 2.0, OIDC, PKCE 표준이 정했는지 이 예제가 정했는지 표시합니다. OIDC가 OAuth 2.0에 더한 부분(`openid` scope, `nonce`, ID 토큰과 그 검증)은 주소 풀이, 확인 항목, JWT 탭에서 같은 색으로 강조해 두 표준의 경계가 보이게 했습니다.
 - **공격 실습**: "JWT 전달", "진입 주소로 보냄", "진입 주소 열기" 단계에서 공격 8가지(등록되지 않은 발급자, 서명 없는 JWT, 다른 회사 키, 다른 서비스용 JWT, 만료, 재전송, 로그인 CSRF, 진입 주소 재사용)를 직접 보내 어느 검증에서 막히는지 봅니다. 거절 응답은 서버가 보낸 그대로 보여 줍니다.
 
 ![공격 실습 화면](docs/images/attack.png)
@@ -211,6 +212,9 @@ docker compose up -d --build
 
 ## 참고
 
+- RFC 6749 The OAuth 2.0 Authorization Framework
+- RFC 7636 Proof Key for Code Exchange (PKCE)
+- OpenID Connect Core 1.0
 - RFC 7519 JSON Web Token
 - RFC 7523 JWT Profile for OAuth 2.0 Client Authentication and Authorization Grants
 - RFC 8725 JSON Web Token Best Current Practices
