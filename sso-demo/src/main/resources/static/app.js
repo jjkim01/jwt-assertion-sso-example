@@ -30,16 +30,20 @@ const CLAIM_MEANINGS = {
 /* 파라미터를 정한 곳. 표준이 정한 값과 이 예제가 직접 정한 값을 구분해 보인다 */
 const PARAM_SOURCES = {
   oauth: { label: 'OAuth 2.0', tip: 'OAuth 2.0 표준(RFC 6749)이 정한 파라미터. 다른 서비스에 권한을 넘겨주는 표준 흐름이다.' },
-  oidc: { label: 'OIDC', tip: 'OpenID Connect 표준이 정한 파라미터. OAuth 2.0 위에 "누가 로그인했는가"를 알려 주는 ID 토큰을 더한다.' },
+  oidc: { label: 'OIDC', tip: 'OpenID Connect가 OAuth 2.0에 더한 부분. OAuth 2.0 인가 코드 흐름 위에 openid scope, nonce, ID 토큰을 더하고 ID 토큰을 어떻게 검증할지 정한다.' },
   pkce: { label: 'PKCE', tip: 'PKCE 표준(RFC 7636)이 정한 파라미터. 인가 코드를 가로채도 토큰으로 못 바꾸게 한다.' },
   own: { label: '이 예제', tip: '표준이 아니라 이 예제의 JWT Assertion 진입 흐름이 직접 정한 파라미터.' },
 };
-const paramSource = (k, oauthPath) => {
+const paramSource = (k, oauthPath, val = '') => {
   if (!oauthPath) return 'own';
-  if (k === 'nonce') return 'oidc';
+  // scope 파라미터 자체는 OAuth 2.0이 정했지만, 값 openid가 있어야 OIDC 로그인이 된다
+  if (k === 'nonce' || (k === 'scope' && val.split(' ').includes('openid'))) return 'oidc';
   if (k.startsWith('code_challenge')) return 'pkce';
   return 'oauth';
 };
+
+/* 표준 출처 표시. OIDC가 OAuth 2.0에 더한 부분은 색을 채워 눈에 띄게 한다 */
+const stdTag = (key) => { const src = PARAM_SOURCES[key]; return `<span class="tip src-tag ${key}" tabindex="0" data-tip="${esc(src.tip)}">${esc(src.label)}</span>`; };
 
 /* 브라우저가 지나가는 주소의 쿼리 파라미터 뜻 */
 const PARAM_MEANINGS = {
@@ -78,7 +82,7 @@ const STEPS = [
     why: '남이 받은 진입 주소를 이 브라우저가 열면 남의 계정으로 로그인될 수 있습니다(로그인 CSRF). 쿠키의 nonce가 JWT에 담겨 온 nonce와 맞아야 통과합니다.' },
   { id: 'oidcStart', group: '2부 · 전자책 서비스에 로그인 (OIDC)', title: 'OIDC 로그인 시작', route: '브라우저 → books-service',
     key: 'books-service가 books-sso에 "이 사람 누구인가요?"를 묻기 시작합니다.',
-    why: 'books-sso에 로그인된 것과 books-service에 로그인된 것은 다릅니다. 세션은 서버마다 따로라, books-service는 표준 OIDC로 books-sso에 물어 자기 세션을 만듭니다.' },
+    why: 'books-sso에 로그인된 것과 books-service에 로그인된 것은 다릅니다. 그래서 books-service는 OIDC로 books-sso에 물어 자기 세션을 만듭니다. OIDC는 OAuth 2.0 인가 코드 흐름 위에 openid scope, nonce, ID 토큰을 더하고, ID 토큰을 어떻게 검증할지 정합니다.' },
   { id: 'authorize', title: '인가 요청', route: '브라우저 → books-sso',
     key: 'books-sso는 이미 로그인된 사용자에게 바로 인가 코드를 줍니다.',
     why: 'books-sso 세션이 이미 있어 비밀번호를 다시 묻지 않습니다. 이것이 한 번 로그인으로 여러 서비스에 들어가는 SSO입니다.' },
@@ -455,7 +459,8 @@ function bigPictureHtml() {
         <p>결과: books-sso에 로그인됩니다. 브라우저는 JWT를 보지 못하고, 1회용 진입 주소만 받습니다.</p></li>
       <li><div class="part-name">2부 · 전자책 서비스에 로그인 <small>OIDC · Spring 표준 기능 · 7~11단계</small></div>
         <div class="lane"><span>books-service</span><i>"이 사람 누구인가요?" ↔ ID 토큰</i><span>books-sso</span></div>
-        <p>결과: books-service에 로그인됩니다. books-sso에 이미 로그인되어 있어 비밀번호를 다시 묻지 않습니다.</p></li>
+        <p>결과: books-service에 로그인됩니다. books-sso에 이미 로그인되어 있어 비밀번호를 다시 묻지 않습니다.</p>
+        <p>OAuth 2.0 인가 코드 흐름 위에 ${stdTag('oidc')}가 openid scope, nonce, ID 토큰을 더하고, ID 토큰을 어떻게 검증할지 정합니다.</p></li>
     </ol>
     <figcaption>왜 둘로 나누나요? books-service는 회사마다 연동하지 않고 books-sso 하나만 믿습니다. 회사가 늘어도 books-service는 바뀌지 않고, books-sso에 회사의 공개키만 등록하면 됩니다.</figcaption>
   </figure>`;
@@ -582,8 +587,12 @@ function claimsHtml(claims, mk, dim) {
 function jwtHtml(t, mk = [], dim = false) {
   const own = mk.filter(({ ref }) => ref.tab === 'jwt' && (!ref.label || ref.label === t.label));
   const names = { assertion: '포털이 서명한 JWT (assertion)', id_token: 'ID 토큰 (id_token)', access_token: '액세스 토큰 (access_token)' };
+  // ID 토큰은 OIDC가 더한 것, 액세스 토큰은 OAuth 2.0이 정한 것
+  const std = { id_token: 'oidc', access_token: 'oauth' }[t.label];
   const life = t.claims.exp && t.claims.iat ? ` · 유효 시간 ${t.claims.exp - t.claims.iat}초` : '';
-  return `<div class="jwt"><h4>${esc(names[t.label] || t.label)} 풀어 보기<span class="note">${esc(life)}</span></h4>
+  // 클레임이 아니라 토큰 전체를 짚는 확인 항목은 제목에 번호를 단다
+  const whole = own.filter(({ ref }) => !ref.claim).map((x) => x.n);
+  return `<div class="jwt${std === 'oidc' ? ' oidc' : ''}"><h4>${badges(whole)}${esc(names[t.label] || t.label)} 풀어 보기<span class="note">${esc(life)}</span>${std ? ` ${stdTag(std)}` : ''}</h4>
     <div class="cols"><div><div class="part">헤더</div><pre class="mono">${claimsHtml(t.header, [], dim && own.length)}</pre></div>
     <div><div class="part">클레임</div><pre class="mono">${claimsHtml(t.claims, own, dim && own.length)}</pre></div></div>
     <details><summary>원본 문자열 (헤더.클레임.서명, Base64URL)</summary><pre class="body">${esc(t.raw)}</pre></details></div>`;
@@ -631,6 +640,7 @@ function checks(id) {
   const out = [];
   const ok = (cond, text, at, badText) => out.push({ cls: cond ? 'ok' : 'bad', text: cond ? text : (badText || text), at: asList(at) });
   const info = (text, at) => out.push({ cls: 'info', text, at: asList(at) });
+  const oidcItem = () => { out[out.length - 1].std = 'oidc'; }; // 바로 앞 항목이 OIDC가 더한 규칙임을 표시
   const startEx = S.data.start?.exchanges[0];
   const startNonce = startEx ? param(locOf(startEx), 'nonce') : null;
   const oidcLoc = locOf(S.data.oidcStart?.exchanges[0]) || '';
@@ -721,7 +731,12 @@ function checks(id) {
       }
       const idt = tokenOf('token', 'id_token');
       if (idt) {
+        info('토큰 응답에는 액세스 토큰(OAuth 2.0, 무엇을 할 수 있나)과 ID 토큰(OIDC, 누구인가)이 함께 옵니다. books-service는 로그인에 ID 토큰만 씁니다.', { tab: 'jwt', label: 'id_token' });
+        oidcItem();
+        info('books-service는 ID 토큰의 서명과 iss, aud, exp를 OIDC 규칙대로 확인한 뒤에만 로그인시킵니다.', { tab: 'jwt', label: 'id_token', claim: ['iss', 'aud', 'exp'] });
+        oidcItem();
         ok(idt.claims.nonce === param(oidcLoc, 'nonce'), 'ID 토큰의 nonce가 7단계 값과 같습니다.', { tab: 'jwt', label: 'id_token', claim: 'nonce' });
+        oidcItem();
         info(`ID 토큰의 sub에는 사번 대신 books-sso가 회사와 사번 쌍마다 만든 계정 ID가 들어갑니다. 그래서 다른 회사에 같은 사번(${S.run.employee.id})이 있어도 다른 계정이 됩니다.`, { tab: 'jwt', label: 'id_token', claim: 'sub' });
       }
       break;
@@ -958,10 +973,13 @@ function urlPartsHtml(url, title) {
   const oauthPath = u.pathname.startsWith('/oauth2/') || u.pathname.startsWith('/login/oauth2/');
   // 같은 nonce라도 OIDC 인가 요청의 nonce는 쿠키가 아니라 ID 토큰과 맞춰 보는 값이다
   const meaning = (k) => (k === 'nonce' && oauthPath ? 'ID 토큰에 그대로 돌아와야 하는 1회용 값' : PARAM_MEANINGS[k] || '');
-  const tag = (k) => { const src = PARAM_SOURCES[paramSource(k, oauthPath)]; return `<span class="tip src-tag" tabindex="0" data-tip="${esc(src.tip)}">${esc(src.label)}</span>`; };
-  const rows = params.map(([k, val]) => `<tr><th class="mono">${esc(k)}</th><td class="mono">${esc(val)}</td><td>${esc(meaning(k))}</td><td class="src">${tag(k)}</td></tr>`).join('');
+  const rows = params.map(([k, val]) => {
+    const src = paramSource(k, oauthPath, val);
+    const m = k === 'scope' && src === 'oidc' ? '원하는 정보 범위. openid가 있어야 OIDC 로그인이 된다 (scope 자체는 OAuth 2.0)' : meaning(k);
+    return `<tr class="${src === 'oidc' ? 'oidc' : ''}"><th class="mono">${esc(k)}</th><td class="mono">${esc(val)}</td><td>${esc(m)}</td><td class="src">${stdTag(src)}</td></tr>`;
+  }).join('');
   const kind = !oauthPath ? '이 예제가 정한 파라미터'
-    : u.pathname.endsWith('/authorize') ? 'OIDC 인가 요청 · OAuth 2.0과 OIDC 표준이 정한 파라미터'
+    : u.pathname.endsWith('/authorize') ? 'OIDC 인가 요청 · OAuth 2.0 파라미터에 OIDC가 더한 값은 색으로 표시'
       : 'OAuth 2.0 인가 응답 · 표준이 정한 파라미터';
   return `<details class="url-parts" open><summary>${esc(title)} <span class="muted">· ${esc(kind)}</span></summary>
     <p class="muted url-line">GET ${esc(u.host + u.pathname)} · 파라미터 ${params.length}개</p>
@@ -1118,7 +1136,7 @@ function renderStep() {
   // 정상 흐름에서는 늘 맞으므로 표시하지 않고, 실제 값이 예상과 다를 때만 알린다
   const pill = { bad: '<span class="pill bad" title="실제로 오간 값이 이 설명과 다릅니다">✕ 예상과 다름</span>' };
   const checkItems = items.map((c) => (c.n
-    ? `<li class="${c.cls}" data-mk="${c.n}" tabindex="0" role="button"><span class="mk">${c.n}</span><span class="txt">${pointHtml(c.text)}</span>${pill[c.cls] || ''}</li>`
+    ? `<li class="${c.cls}${c.std ? ` ${c.std}` : ''}" data-mk="${c.n}" tabindex="0" role="button"><span class="mk">${c.n}</span><span class="txt">${pointHtml(c.text)}${c.std ? ` ${stdTag(c.std)}` : ''}</span>${pill[c.cls] || ''}</li>`
     : `<li class="${c.cls}"><span class="mk none"></span><span class="txt">${pointHtml(c.text)}</span>${pill[c.cls] || ''}</li>`)).join('');
 
   $('#main').innerHTML = `
@@ -1193,7 +1211,9 @@ function renderRef(items = stepItems()) {
       laterStep: laterStep ? `${S.cur + 3}. ${laterStep.title}` : '',
     })).join('');
   } else if (S.tab === 'jwt') {
-    body = tokens.map((t) => jwtHtml(t, mk, true)).join('');
+    // 로그인에 쓰는 ID 토큰을 액세스 토큰보다 먼저 보인다
+    const order = { assertion: 0, id_token: 1, access_token: 2 };
+    body = [...tokens].sort((a, b) => (order[a.label] ?? 9) - (order[b.label] ?? 9)).map((t) => jwtHtml(t, mk, true)).join('');
   } else {
     body = d.cookies ? jarHtml(d.cookies, prevCookies, mk, true) : '<p class="muted">쿠키 기록이 없습니다.</p>';
   }

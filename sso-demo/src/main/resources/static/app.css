@@ -377,3 +377,15 @@ details.raw > summary { font-size: 12px; }
 .src-tag { display: inline-block; font-size: 11px; font-weight: 700; border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; white-space: nowrap; text-decoration: none; }
 .url-parts p { margin: 6px 0 0; font-size: 12px; }
 .src-tag.tip { border-bottom: 1px solid var(--line); }
+
+/* OIDC가 OAuth 2.0에 더한 부분: 표준 표시를 채운 색으로, 해당 줄은 옅은 바탕과 왼쪽 띠로 강조한다 */
+:root { --oidc: #0e7490; --oidc-bg: color-mix(in srgb, var(--oidc) 9%, transparent); }
+@media (prefers-color-scheme: dark) { :root { --oidc: #22b8cf; --oidc-bg: color-mix(in srgb, var(--oidc) 13%, transparent); } }
+.src-tag.oidc { background: var(--oidc); border-color: var(--oidc); color: #fff; }
+@media (prefers-color-scheme: dark) { .src-tag.oidc { color: #062a31; } }
+.url-parts tr.oidc > * { background: var(--oidc-bg); }
+.url-parts tr.oidc > th { box-shadow: inset 3px 0 0 var(--oidc); }
+.checks li.oidc { background: var(--oidc-bg); box-shadow: inset 3px 0 0 var(--oidc); border-radius: 6px; }
+.jwt.oidc { border-color: var(--oidc); box-shadow: inset 3px 0 0 var(--oidc); }
+.jwt h4 .src-tag, .checks .src-tag { margin-left: 6px; vertical-align: 1px; }
+
