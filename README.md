@@ -100,13 +100,11 @@ sequenceDiagram
 
 ## 연동하는 고객사가 할 일
 
-예제의 `company-portal`은 아래 세 가지를 이미 구현해 두었습니다.
+고객사는 아래 세 가지만 준비하면 됩니다. 예제의 `company-portal`에 이미 구현되어 있습니다.
 
-1. RSA 키 쌍을 만들고 공개키를 [JWKS](https://www.rfc-editor.org/rfc/rfc7517) 주소(예: `http://company-a.localhost:8081/.well-known/jwks.json`)로 공개합니다. 키를 바꿀 때는 새 키를 함께 올려 두면 `books-sso`가 JWT 헤더의 `kid`로 맞는 키를 고릅니다.
+1. RSA 키 쌍을 만들고 공개키를 [JWKS](https://www.rfc-editor.org/rfc/rfc7517) 주소(예: `http://company-a.localhost:8081/.well-known/jwks.json`)로 공개합니다. 키를 바꿀 때는 새 키를 기존 키와 함께 올려 두고, JWT 헤더의 `kid`에 서명한 키의 ID를 넣습니다.
 2. "전자책 바로가기" 버튼을 `http://sso.localhost:9000/sso/start?company=<회사 코드>`로 연결합니다.
-3. `/sso/issue`에서 `nonce`를 받으면 위와 같은 JWT를 서명해 `/sso/assertion`으로 보내고, 응답으로 받은 진입 주소로 사용자를 보냅니다. 거절되면 OAuth 2.0 오류 형식(`{"error": "invalid_grant", "error_description": "expired"}`)으로 이유를 받습니다.
-
-진입 주소는 한 번만, 기본 60초 안에만 쓸 수 있습니다. 이 예제는 시연 화면에서 단계마다 멈춰 설명을 읽도록 10분으로 늘려 두었습니다.
+3. `/sso/issue`에서 `nonce`를 받으면 위와 같은 JWT를 서명해 `/sso/assertion`으로 보내고, 응답으로 받은 진입 주소로 사용자를 바로 보냅니다. 진입 주소는 한 번만, 60초 안에만 쓸 수 있습니다(이 예제는 시연을 위해 10분). JWT가 거절되면 응답(`{"error": "invalid_grant", "error_description": "expired"}`)의 `error_description`에서 이유를 확인합니다.
 
 ## 시작하기
 
