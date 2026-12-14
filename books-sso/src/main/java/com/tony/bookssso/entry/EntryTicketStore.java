@@ -24,11 +24,6 @@ import java.util.Optional;
 @Repository
 public class EntryTicketStore {
 
-	/**
-	 * 회사 포털이 응답을 받자마자 브라우저를 보내므로 짧게 둔다.
-	 */
-	static final Duration LIFETIME = Duration.ofSeconds(60);
-
 	private static final SecureRandom RANDOM = new SecureRandom();
 
 	private final JdbcClient jdbc;
@@ -37,10 +32,13 @@ public class EntryTicketStore {
 
 	private final Clock clock;
 
+	private final Duration lifetime;
+
 	public EntryTicketStore(JdbcClient jdbc, BooksSsoProperties properties, Clock clock) {
 		this.jdbc = jdbc;
 		this.entryUrl = properties.entryUrl();
 		this.clock = clock;
+		this.lifetime = properties.entry().ticketLifetime();
 	}
 
 	/**
@@ -52,7 +50,7 @@ public class EntryTicketStore {
 				INSERT INTO entry_ticket (ticket_hash, company_code, issuer, subject, name, nonce, expires_at)
 				VALUES (?, ?, ?, ?, ?, ?, ?)""")
 				.params(hash(ticket), assertion.companyCode(), assertion.issuer(), assertion.subject(),
-						assertion.name(), assertion.nonce(), clock.instant().plus(LIFETIME))
+						assertion.name(), assertion.nonce(), clock.instant().plus(lifetime))
 				.update();
 		return UriComponentsBuilder.fromUriString(entryUrl).queryParam("ticket", ticket).build().toUriString();
 	}

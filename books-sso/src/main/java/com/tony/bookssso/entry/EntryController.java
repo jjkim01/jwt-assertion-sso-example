@@ -48,11 +48,6 @@ class EntryController {
 
 	static final String JWT_ASSERTION_FACTOR = "JWT_ASSERTION";
 
-	/**
-	 * 포털에 로그인하지 않은 직원은 포털 로그인을 거쳐 돌아오므로, 진입 티켓보다 넉넉하게 둔다.
-	 */
-	private static final Duration NONCE_LIFETIME = Duration.ofMinutes(5);
-
 	private static final Logger log = LoggerFactory.getLogger(EntryController.class);
 
 	private final CompanyRegistry companies;
@@ -67,6 +62,8 @@ class EntryController {
 
 	private final Clock clock;
 
+	private final Duration nonceLifetime;
+
 	private final SecurityContextRepository securityContextRepository = new HttpSessionSecurityContextRepository();
 
 	EntryController(CompanyRegistry companies, EntryTicketStore tickets, SsoAccountStore accounts,
@@ -77,6 +74,7 @@ class EntryController {
 		this.serviceLoginUrl = properties.serviceLoginUrl();
 		this.secureCookie = "https".equals(properties.publicUrl().getScheme());
 		this.clock = clock;
+		this.nonceLifetime = properties.entry().nonceLifetime();
 	}
 
 	/**
@@ -89,7 +87,7 @@ class EntryController {
 		String nonce = EntryTicketStore.randomToken();
 		URI issueUrl = UriComponentsBuilder.fromUri(registered.issueUrl()).queryParam("nonce", nonce).build().toUri();
 		return ResponseEntity.status(HttpStatus.FOUND)
-				.header(HttpHeaders.SET_COOKIE, nonceCookie(nonce, NONCE_LIFETIME).toString())
+				.header(HttpHeaders.SET_COOKIE, nonceCookie(nonce, nonceLifetime).toString())
 				.location(issueUrl)
 				.build();
 	}
