@@ -222,6 +222,7 @@ details.raw > summary { font-size: 12px; }
 .done-box { border: 1px solid var(--ok); background: var(--ok-soft); border-radius: 10px; padding: 14px 16px; margin: 14px 0; }
 .done-box h3 { margin: 0 0 6px; color: var(--ok); }
 .done-box p { margin: 0 0 10px; }
+.done-box .btn { margin: 4px 8px 0 0; }
 
 /* 중간 폭: 참고 자료를 가운데 열 아래로 내리고 구분선으로 나눈다 */
 @media (max-width: 1240px) {

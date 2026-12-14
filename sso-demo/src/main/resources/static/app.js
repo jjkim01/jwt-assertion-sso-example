@@ -494,7 +494,9 @@ function checks(id) {
       if (t) {
         ok(t.claims.nonce === startNonce, 'nonce가 2단계에서 만든 값과 같습니다.', { tab: 'jwt', claim: 'nonce' });
         info('iss의 회사 공개키로만 서명을 확인합니다.', { tab: 'jwt', claim: 'iss' });
-        ok(t.claims.exp - t.claims.iat <= 60, '유효 시간은 60초 이하, jti는 매번 새 값입니다.', { tab: 'jwt', claim: ['exp', 'iat', 'jti'] });
+        // books-sso는 iat를 보지 않고, 받은 시각 기준으로 exp가 60초(시계 오차 10초 허용) 안인지만 본다
+        const received = timeOf(s);
+        ok(!received || t.claims.exp * 1000 - received <= 70_000, 'exp는 받은 때부터 60초 안이어야 합니다. jti는 매번 새 값입니다.', { tab: 'jwt', claim: ['exp', 'jti'] });
       }
       if (s) {
         const entry = (() => { try { return JSON.parse(s.responseBody).entry_url; } catch { return null; } })();
@@ -563,8 +565,8 @@ function checks(id) {
     }
     case 'consent': {
       const post = d.exchanges.find((e) => e.method === 'POST');
-      if (post) ok(post.status === 302, '필수 약관에 동의하면 첫 화면으로 갑니다.', { method: 'POST', status: true });
-      else info('필수 약관에만 동의하고 계속합니다.');
+      if (post) ok(post.status === 302, '필수 약관에 동의하면 회원으로 저장하고 첫 화면으로 갑니다.', [{ method: 'POST', side: 'req', param: 'terms' }, { method: 'POST', status: true }]);
+      else info('동의 화면을 받았습니다. 필수 약관에만 동의하고 계속합니다.', { method: 'GET', status: true });
       break;
     }
   }
@@ -755,7 +757,7 @@ function renderStep() {
       <button type="button" class="btn" data-again="other">처음부터</button></div></div>` : ''}
     ${finished ? `<div class="done-box"><h3>로그인 완료</h3><p>${esc(S.run.employee.name)}님이 books-service 첫 화면에 들어왔습니다. 브라우저에는 세션 쿠키만 있고, 토큰은 서버에만 있습니다.</p>
       <button type="button" class="btn primary" data-again="same">${S.data.consent ? '같은 직원으로 한 번 더 (약관 동의가 건너뛰어지는지 보기)' : '같은 직원으로 한 번 더'}</button>
-      <button type="button" class="btn" data-again="other">다른 직원 고르기</button></div>` : ''}
+      <button type="button" class="btn" data-again="other">처음부터</button></div>` : ''}
     <p class="key">${esc(step.key)}</p>
     ${timerHtml(step)}
     ${checkItems ? `<ol class="checks">${checkItems}</ol>` : ''}
