@@ -983,8 +983,7 @@ function sceneHtml(id) {
   } else if (v.wait) {
     view = '<div class="blank"><span class="spin" aria-hidden="true"></span>응답을 기다리는 중입니다. 화면은 바뀌지 않습니다.</div>';
   } else if (v.redirect) {
-    const u = new URL(v.redirect);
-    view = `<div class="blank">화면 없이 바로 다음 주소로 넘어갑니다.<br><span class="mono">→ ${esc(u.origin + u.pathname)}${u.search ? '?…' : ''}</span></div>`;
+    view = `<div class="blank">화면 없이 바로 다음 주소로 넘어갑니다.<br><span class="mono">→ ${esc(v.redirect)}</span></div>`;
   } else view = '';
   return `<section class="scene${STEPS[INDEX[id]].user ? ' user' : ''}" aria-label="사용자 시점">
     <div class="scene-act"><span class="who">${STEPS[INDEX[id]].user ? '사용자가 하는 일' : '사용자에게 보이는 것'}</span>${gloss(act)}</div>
