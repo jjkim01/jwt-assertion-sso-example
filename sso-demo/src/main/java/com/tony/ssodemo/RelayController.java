@@ -49,15 +49,31 @@ class RelayController {
 		this.recorder = recorder;
 	}
 
+	/**
+	 * 중계할 주소는 늘 books-sso다. 경로를 URI.resolve에 그대로 넘기면 "//다른호스트/..."가 다른 서버를 가리키게
+	 * 되므로(SSRF), 받는 서버는 설정의 주소로 고정하고 경로만 붙인다. 상위 경로(..)나 빈 경로 조각도 받지 않는다.
+	 */
+	static URI forwardUri(URI target, String path, String query) {
+		if (!path.startsWith("/") || path.startsWith("//") || path.contains("/../") || path.endsWith("/..")
+				|| path.contains("\\")) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "중계할 수 없는 경로입니다");
+		}
+		URI uri = URI.create(target.getScheme() + "://" + target.getRawAuthority() + path
+				+ (query == null ? "" : "?" + query));
+		if (!target.getRawAuthority().equals(uri.getRawAuthority())) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "중계할 수 없는 경로입니다");
+		}
+		return uri;
+	}
+
 	@RequestMapping("/relay/{caller}/**")
 	ResponseEntity<byte[]> relay(@PathVariable String caller, HttpServletRequest request,
 			@RequestBody(required = false) byte[] body) {
 		if (!CALLERS.contains(caller)) {
 			throw new ResponseStatusException(HttpStatus.NOT_FOUND);
 		}
-		String path = request.getRequestURI().substring(("/relay/" + caller).length());
-		String query = request.getQueryString() == null ? "" : "?" + request.getQueryString();
-		URI uri = target.resolve(path + query);
+		URI uri = forwardUri(target, request.getRequestURI().substring(("/relay/" + caller).length()),
+				request.getQueryString());
 
 		List<Header> sent = new ArrayList<>();
 		sent.add(new Header("Host", uri.getAuthority()));
