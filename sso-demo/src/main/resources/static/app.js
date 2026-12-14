@@ -928,6 +928,7 @@ function navHtml() {
   return `<div class="nav">
     ${label ? `<button type="button" class="btn primary" data-nav="next" ${S.busy ? 'disabled' : ''}>${S.busy ? '요청 보내는 중…' : esc(label) + ' →'}</button>` : ''}
     <button type="button" class="btn" data-nav="back" ${prev === -1 || S.busy ? 'disabled' : ''}>← 이전</button>
+    <button type="button" class="btn ref-open-btn" data-ref-open>근거 데이터</button>
     ${hint && !S.busy ? `<span class="hint">${esc(hint)}</span>` : ''}</div>`;
 }
 
@@ -1046,6 +1047,7 @@ function renderStep() {
     ${attacksHtml(step.id)}`;
 
   $('#main').querySelectorAll('[data-nav]').forEach((b) => b.addEventListener('click', () => (b.dataset.nav === 'next' ? forward() : back())));
+  $('#main [data-ref-open]')?.addEventListener('click', openRef);
   $('#main').querySelectorAll('[data-attack]').forEach((b) => b.addEventListener('click', () => attack(b.dataset.attack)));
   $('#main').querySelectorAll('.checks [data-mk]').forEach((li) => {
     const n = Number(li.dataset.mk);
@@ -1091,13 +1093,14 @@ function renderRef(items = stepItems()) {
     body = d.cookies ? jarHtml(d.cookies, prevCookies, mk, true) : '<p class="muted">쿠키 기록이 없습니다.</p>';
   }
   $('#ref').innerHTML = `
-    <div class="ref-head"><span class="eyebrow">근거 데이터</span><h3>이 단계에서 실제로 오간 데이터</h3>
+    <div class="ref-head"><button type="button" class="ref-close" data-ref-close>닫기</button><span class="eyebrow">근거 데이터</span><h3>이 단계에서 실제로 오간 데이터</h3>
       <p>번호가 붙은 곳만 보면 됩니다. 흐린 줄은 함께 오간 나머지 내용입니다. 탭 옆 번호는 그 탭에 있는 근거입니다.</p></div>
     <div class="tabs" role="tablist">
       ${tab('ex', '요청·응답')}${tab('jwt', 'JWT', !tokens.length)}${tab('jar', '쿠키')}
     </div>
     <div class="tab-body">${body}</div>`;
   $('#ref').querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { S.tab = b.dataset.tab; renderRef(); }));
+  $('#ref [data-ref-close]').addEventListener('click', closeRef);
 }
 
 /* 같은 번호가 붙은 곳(가운데 항목과 데이터 위치)을 함께 밝힌다 */
@@ -1105,7 +1108,18 @@ function light(n, on) {
   document.querySelectorAll(`[data-mk="${n}"]`).forEach((el) => el.classList.toggle('lit', on));
 }
 
+/* 좁은 폭에서 오른쪽 서랍으로 바뀐 근거 데이터를 열고 닫는다 */
+const refIsDrawer = () => window.matchMedia('(max-width: 1000px)').matches;
+function openRef() { document.body.classList.add('ref-open'); }
+function closeRef() { document.body.classList.remove('ref-open'); }
+document.addEventListener('click', (e) => {
+  if (!document.body.classList.contains('ref-open') || !e.target.isConnected) return;
+  if (!e.target.closest('#ref, [data-ref-open], .checks li[data-mk]')) closeRef();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeRef(); });
+
 function goToMark(items, n) {
+  if (refIsDrawer()) openRef();
   const item = items.find((c) => c.n === n);
   const tab = item.at[0].tab || 'ex';
   if (S.tab !== tab) { S.tab = tab; renderRef(items); }
@@ -1122,14 +1136,14 @@ function goToMark(items, n) {
 function render(moved) {
   renderSide();
   // 공격 실습은 단계마다 고르는 것이라, 다른 단계로 가면 접힌 상태로 돌아간다
-  if (moved) { S.tab = null; S.practiceOpen = false; }
+  if (moved) { S.tab = null; S.practiceOpen = false; closeRef(); }
   const stepping = S.cur !== -1 && S.run;
   document.body.classList.toggle('stepping', !!stepping);
   if (stepping) renderStep(); else { renderStart(); $('#ref').innerHTML = ''; }
   $('#restart').hidden = !S.run;
   if (moved) {
     // 좁은 화면에서는 위에 붙은 단계 띠 바로 아래로 본문 처음을 맞춘다
-    const narrow = window.innerWidth <= 900;
+    const narrow = window.innerWidth <= 760;
     window.scrollTo({ top: narrow && S.cur >= 0 ? $('#main').offsetTop - $('#side').offsetHeight - 8 : 0 });
     $('#ref').scrollTop = 0;
     $('#main').focus({ preventScroll: true });

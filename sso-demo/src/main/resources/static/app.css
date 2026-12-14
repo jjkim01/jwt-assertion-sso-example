@@ -250,13 +250,31 @@ details.raw > summary { font-size: 12px; }
 .done-box p { margin: 0 0 10px; }
 .done-box .btn { margin: 4px 8px 0 0; }
 
-/* 중간 폭: 참고 자료를 가운데 열 아래로 내리고 구분선으로 나눈다 */
-@media (max-width: 1240px) {
+/* 중간 폭: 세 열을 유지하고 왼쪽 레일과 오른쪽 근거 데이터의 폭을 줄인다 */
+@media (max-width: 1240px) and (min-width: 1001px) {
+  :root { --rail-w: 220px; }
+  .content { grid-template-columns: minmax(0, 1fr) 400px; }
+  .main { padding: 24px 28px 60px; }
+  .ref { padding: 18px 18px 40px; }
+  .step-item .w { font-size: 11px; }
+  .jwt .cols { grid-template-columns: 1fr; }
+}
+.ref-open-btn, .ref-close { display: none; }
+/* 좁은 폭: 근거 데이터를 오른쪽 서랍으로 바꾼다. 아래 버튼 줄의 "근거 데이터"나 확인 항목 번호를 누르면 열린다 */
+@media (max-width: 1000px) {
   .content { grid-template-columns: minmax(0, 1fr); }
   .main { max-width: 760px; }
-  .ref { position: static; max-height: none; border-left: 0; border-top: 4px solid var(--line); padding: 20px 36px 60px; }
-  .tabs { top: 0; }
+  .ref { position: fixed; top: 0; right: 0; bottom: 0; width: min(480px, 94vw); max-height: none; z-index: 40;
+    transform: translateX(100%); visibility: hidden; transition: transform .2s ease, visibility 0s linear .2s;
+    border-left: 1px solid var(--line); box-shadow: 0 0 24px rgba(0, 0, 0, .3); padding: 16px 16px 40px; }
+  body.ref-open .ref { transform: none; visibility: visible; transition: transform .2s ease; }
+  body.ref-open::after { content: ''; position: fixed; inset: 0; background: rgba(0, 0, 0, .35); z-index: 39; }
+  .tabs { top: -16px; }
+  .ref-open-btn { display: inline-block; }
+  .ref-open-btn .mk { margin-left: 6px; }
+  .ref-close { display: block; float: right; border: 1px solid var(--line); background: var(--bg); color: var(--fg); border-radius: 6px; padding: 2px 10px; font-size: 13px; font-weight: 600; }
 }
+@media (prefers-reduced-motion: reduce) { .ref { transition: none !important; } }
 /* 태블릿 폭: 왼쪽 레일은 그대로 두고 폭만 줄인다 */
 @media (max-width: 1000px) and (min-width: 761px) {
   :root { --rail-w: 220px; }
