@@ -464,18 +464,19 @@ function renderStart() {
           <span class="co-desc">포털 ${esc(new URL(p.url).host)} · 이 회사의 키로 JWT를 서명합니다</span></div><div class="pick">${cards}</div></section>`;
     });
   }
+  // 바로 시작할 수 있도록 직원 선택을 위에 두고, 큰 그림과 참고 설명은 아래로 내린다
   $('#main').innerHTML = `<section class="intro">
     <h2>회사 포털에서 전자책 서비스로, 다시 로그인하지 않고 들어가기</h2>
-    <p>회사 포털에 로그인한 직원이 "전자책 바로가기"를 누르면, 전자책 서비스에 따로 가입하거나 로그인하지 않고 바로 들어갑니다. 그 사이 브라우저와 서버들이 주고받는 요청을 한 단계씩 따라갑니다.</p>
-    <p class="scenario-line">직원이 직접 하는 일은 셋뿐입니다. <b>① 포털에 로그인</b> → <b>② "전자책 바로가기" 클릭</b> → <b>③ 처음 한 번 약관 동의</b>. 나머지는 브라우저가 알아서 이동하며 일어나고, 단계마다 직원 화면에 무엇이 보이는지 함께 보여 줍니다.</p>
-    ${bigPictureHtml()}
-    <h2 class="pick-title">직원을 골라 시작하세요</h2>
-    <p>고른 직원으로 포털에 로그인하는 데서 시작하고, 이후로는 <b>다음</b> 버튼을 누를 때마다 실제 요청을 하나씩 보냅니다.</p>
+    <p class="scenario-line">직원이 직접 하는 일은 셋뿐입니다. <b>① 포털에 로그인</b> → <b>② "전자책 바로가기" 클릭</b> → <b>③ 처음 한 번 약관 동의</b>. 나머지는 브라우저가 알아서 이동하며 일어납니다.</p>
+    <p>직원을 고르면 그 직원으로 포털에 로그인하며 시작하고, 이후로는 <b>다음</b> 버튼을 누를 때마다 실제 요청을 하나씩 보냅니다.</p>
     ${S.error ? `<div class="banner bad">${esc(S.error)}</div>` : ''}
     ${S.portalError ? `<div class="banner bad">포털 목록을 받지 못했습니다: ${esc(S.portalError)} <button class="btn" id="retry">다시 시도</button></div>` : ''}
-    ${S.portals ? `<p class="co-note">회사를 바꿔도 로그인 흐름은 같습니다. 달라지는 것은 직원이 로그인하는 포털, JWT의 발급자(iss)와 서명 키, 그리고 books-sso 계정입니다. 그래서 사번이 같은 E1024라도 company-a와 company-b는 다른 계정이 됩니다.</p>${groups}` : (S.portalError ? '' : '<p class="muted">포털에서 직원 목록을 받는 중…</p>')}
+    ${S.portals ? groups : (S.portalError ? '' : '<p class="muted">포털에서 직원 목록을 받는 중…</p>')}
     ${S.busy ? '<p class="muted">포털에 로그인하는 중…</p>' : ''}
+    <h2 class="more-title">시작하기 전에 알아 두면 좋은 것</h2>
+    ${bigPictureHtml()}
     <ul class="notes">
+      <li>회사를 바꿔도 로그인 흐름은 같습니다. 달라지는 것은 직원이 로그인하는 포털, JWT의 발급자(iss)와 서명 키, 그리고 books-sso 계정입니다. 그래서 사번이 같은 E1024라도 company-a와 company-b는 다른 계정이 됩니다.</li>
       <li>요청과 응답은 이 화면이 꾸민 값이 아니라 세 서비스가 실제로 주고받은 내용입니다.</li>
       <li>처음 들어온 직원에게는 약관 동의가 나오고, 다시 들어오면 건너뜁니다. 로그인을 마친 뒤 동의를 철회하면 다시 볼 수 있습니다.</li>
       <li>JWT 전달, 진입 주소 단계에서는 공격을 직접 보내 어느 검증에서 막히는지 볼 수 있습니다.</li>
