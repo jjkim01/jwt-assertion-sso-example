@@ -37,7 +37,7 @@ const CHECK_NAMES = {
 const STEPS = [
   { id: 'login', group: '준비', title: '포털 로그인', route: '브라우저 → {portal}',
     key: '직원이 회사 포털에 로그인합니다. 포털이 직원을 알아야 JWT를 서명해 줄 수 있습니다.' },
-  { id: 'start', group: 'JWT Assertion (이 예제가 직접 구현)', title: 'nonce 발급', route: '브라우저 → books-sso',
+  { id: 'start', group: '1부 · 회사가 직원을 보증 (JWT Assertion)', title: 'nonce 발급', route: '브라우저 → books-sso',
     key: 'books-sso가 1회용 nonce를 만들어 두 곳에 똑같이 넣습니다.' },
   { id: 'issue', title: 'nonce 들고 포털로', route: '브라우저 → {portal}', part: 'request',
     key: '브라우저가 nonce를 들고 포털로 갑니다.' },
@@ -47,7 +47,7 @@ const STEPS = [
     key: '브라우저는 토큰이 아니라 1회용 진입 주소만 받습니다.' },
   { id: 'enter', title: '진입 주소 열기', route: '브라우저 → books-sso',
     key: '진입 주소를 연 브라우저가 처음 시작한 그 브라우저인지 확인합니다.' },
-  { id: 'oidcStart', group: 'OIDC 로그인 (Spring 표준 기능)', title: 'OIDC 로그인 시작', route: '브라우저 → books-service',
+  { id: 'oidcStart', group: '2부 · 전자책 서비스에 로그인 (OIDC)', title: 'OIDC 로그인 시작', route: '브라우저 → books-service',
     key: '여기부터 표준 OIDC입니다. books-service가 books-sso에 로그인을 요청합니다.' },
   { id: 'authorize', title: '인가 요청', route: '브라우저 → books-sso',
     key: 'books-sso는 이미 로그인된 직원에게 바로 인가 코드를 줍니다.' },
@@ -400,6 +400,28 @@ function renderSide() {
 }
 
 /* ---------- 그리기: 시작 화면 ---------- */
+/* 단계에 들어가기 전에 보는 한 장짜리 큰 그림: 등장하는 넷과 두 부분 */
+function bigPictureHtml() {
+  const actor = (name, role) => `<div class="actor"><b>${name}</b><span>${role}</span></div>`;
+  return `<figure class="big-picture" aria-label="전체 흐름 요약">
+    <div class="actors">
+      ${actor('브라우저', '직원이 쓰는 브라우저. 서버들 사이를 오가며 주소와 쿠키를 나릅니다.')}
+      ${actor('회사 포털', '직원을 아는 곳. 직원이 맞다고 JWT에 서명해 보증합니다.')}
+      ${actor('books-sso', '전자책 회사의 출입 관리. 보증을 확인하고 직원을 로그인시킵니다.')}
+      ${actor('books-service', '전자책 서비스. 회사가 아니라 books-sso에만 "누구인가"를 묻습니다.')}
+    </div>
+    <ol class="parts">
+      <li><div class="part-name">1부 · 회사가 직원을 보증 <small>JWT Assertion · 이 예제가 직접 구현 · 2~6단계</small></div>
+        <div class="lane"><span>회사 포털</span><i>서명한 JWT: "우리 직원 E1024입니다" →</i><span>books-sso</span></div>
+        <p>결과: books-sso에 로그인됩니다. 브라우저는 JWT를 보지 못하고, 1회용 진입 주소만 받습니다.</p></li>
+      <li><div class="part-name">2부 · 전자책 서비스에 로그인 <small>OIDC · Spring 표준 기능 · 7~11단계</small></div>
+        <div class="lane"><span>books-service</span><i>"이 사람 누구인가요?" ↔ ID 토큰</i><span>books-sso</span></div>
+        <p>결과: books-service에 로그인됩니다. books-sso에 이미 로그인되어 있어 비밀번호를 다시 묻지 않습니다.</p></li>
+    </ol>
+    <figcaption>왜 둘로 나누나요? books-service는 회사마다 연동하지 않고 books-sso 하나만 믿습니다. 회사가 늘어도 books-service는 바뀌지 않고, books-sso에 회사의 공개키만 등록하면 됩니다.</figcaption>
+  </figure>`;
+}
+
 function renderStart() {
   // 회사별로 묶어 보여 준다. 회사가 다르면 포털, JWT 서명 키(iss), books-sso 계정이 모두 따로다
   let groups = '';
@@ -414,8 +436,10 @@ function renderStart() {
     });
   }
   $('#main').innerHTML = `<section class="intro">
-    <h2>직원을 골라 로그인을 시작하세요</h2>
-    <p>회사 포털에 로그인한 직원이 "전자책 바로가기"를 눌러 외부 전자책 서비스에 들어가기까지, 브라우저와 서버들이 주고받는 요청을 한 단계씩 따라갑니다.</p>
+    <h2>회사 포털에서 전자책 서비스로, 다시 로그인하지 않고 들어가기</h2>
+    <p>회사 포털에 로그인한 직원이 "전자책 바로가기"를 누르면, 전자책 서비스에 따로 가입하거나 로그인하지 않고 바로 들어갑니다. 그 사이 브라우저와 서버들이 주고받는 요청을 한 단계씩 따라갑니다.</p>
+    ${bigPictureHtml()}
+    <h2 class="pick-title">직원을 골라 시작하세요</h2>
     <p>고른 직원으로 포털에 로그인하는 데서 시작하고, 이후로는 <b>다음</b> 버튼을 누를 때마다 실제 요청을 하나씩 보냅니다.</p>
     ${S.error ? `<div class="banner bad">${esc(S.error)}</div>` : ''}
     ${S.portalError ? `<div class="banner bad">포털 목록을 받지 못했습니다: ${esc(S.portalError)} <button class="btn" id="retry">다시 시도</button></div>` : ''}
@@ -423,7 +447,7 @@ function renderStart() {
     ${S.busy ? '<p class="muted">포털에 로그인하는 중…</p>' : ''}
     <ul class="notes">
       <li>요청과 응답은 이 화면이 꾸민 값이 아니라 세 서비스가 실제로 주고받은 내용입니다.</li>
-      <li>처음 들어온 직원에게는 약관 동의가 나오고, 다시 들어오면 건너뜁니다.</li>
+      <li>처음 들어온 직원에게는 약관 동의가 나오고, 다시 들어오면 건너뜁니다. 로그인을 마친 뒤 동의를 철회하면 다시 볼 수 있습니다.</li>
       <li>JWT 전달, 진입 주소 단계에서는 공격을 직접 보내 어느 검증에서 막히는지 볼 수 있습니다.</li>
     </ul></section>`;
   $('#main').querySelectorAll('.emp').forEach((b) => b.addEventListener('click', () => begin(b.dataset.portal, b.dataset.emp)));
