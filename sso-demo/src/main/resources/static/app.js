@@ -88,7 +88,7 @@ const ATTACKS = {
   },
 };
 
-const S = { portals: null, portalError: null, run: null, data: {}, failed: null, cur: -1, reached: -1, state: 'idle', next: null, busy: false, error: null, attacks: {}, tab: null, practiceOpen: false };
+const S = { portals: null, portalError: null, run: null, data: {}, failed: null, cur: -1, reached: -1, state: 'idle', next: null, busy: false, error: null, attacks: {}, tab: null, practiceOpen: false, lost: false };
 
 /* ---------- 도우미 ---------- */
 const $ = (sel) => document.querySelector(sel);
@@ -115,7 +115,7 @@ const fmtTime = (sec) => new Date(sec * 1000).toLocaleString('ko-KR', { hour12: 
 async function api(method, path) {
   const res = await fetch(path, { method, headers: { 'Content-Type': 'application/json' } });
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.message || `요청 실패 (${res.status})`);
+  if (!res.ok) throw Object.assign(new Error(body.message || `요청 실패 (${res.status})`), { status: res.status });
   return body;
 }
 
@@ -197,7 +197,7 @@ async function begin(portal, employee) {
 }
 
 function reset() {
-  S.run = null; S.data = {}; S.failed = null; S.cur = -1; S.reached = -1; S.state = 'idle'; S.next = null; S.error = null; S.attacks = {}; S.practiceOpen = false;
+  S.run = null; S.data = {}; S.failed = null; S.cur = -1; S.reached = -1; S.state = 'idle'; S.next = null; S.error = null; S.attacks = {}; S.practiceOpen = false; S.lost = false;
 }
 
 function adopt(view) {
@@ -210,7 +210,7 @@ async function forward() {
   const j = loadedAfter(S.cur);
   const atConsent = STEPS[S.cur]?.id === 'consent';
   if (j !== -1) { S.cur = j; save(); render(true); return; }
-  if (S.state !== 'continue') return;
+  if (S.state !== 'continue' || S.lost) return;
   S.busy = true; S.error = null; render();
   try {
     let hop = await api('POST', `/api/runs/${S.run.id}/next`);
@@ -222,7 +222,8 @@ async function forward() {
     }
     S.cur = INDEX[filled[0]];
   } catch (e) {
-    S.error = e.message;
+    if (e.status === 404) S.lost = true;
+    else S.error = e.message;
   }
   S.busy = false;
   save();
@@ -247,7 +248,7 @@ async function attack(kind) {
   try {
     S.attacks[kind] = { view: await api('POST', `/api/runs/${S.run.id}/attacks/${kind}`) };
   } catch (e) {
-    S.attacks[kind] = { error: e.message };
+    if (e.status === 404) { S.lost = true; S.attacks[kind] = {}; } else S.attacks[kind] = { error: e.message };
   }
   render();
 }
@@ -641,7 +642,7 @@ function navHtml() {
   let label = null;
   let hint = '';
   if (j !== -1) label = `다음: ${STEPS[j].title}`;
-  else if (S.state === 'continue') {
+  else if (S.state === 'continue' && !S.lost) {
     if (id === 'consent' && S.next?.method === 'POST') { label = '약관에 동의하고 계속'; hint = '동의 양식을 제출합니다'; }
     else { const p = pendingStep(); label = `다음: ${p ? STEPS[INDEX[p]].title : '다음 요청'}`; hint = `${hostLabel(S.next.url)}에 실제 요청을 보냅니다`; }
   }
@@ -746,6 +747,9 @@ function renderStep() {
       ${routeHtml(step)}
     </div>
     ${S.error ? `<div class="banner bad">${esc(S.error)}</div>` : ''}
+    ${S.lost ? `<div class="banner bad fail-box"><b>서버에 이 시연 기록이 없습니다.</b> 진행 기록은 시연 서비스의 메모리에만 있어, 서비스가 다시 시작되면 사라집니다. 지금까지 본 화면은 남아 있지만 다음 요청은 보낼 수 없습니다.
+      <div class="again"><button type="button" class="btn primary" data-again="same">같은 직원으로 다시 시작</button>
+      <button type="button" class="btn" data-again="other">처음부터</button></div></div>` : ''}
     ${failedHere ? `<div class="banner bad fail-box"><b>흐름이 여기서 멈췄습니다.</b> 서버가 요청을 거절했습니다. 거절 이유는 아래에 있습니다.
       <div class="again"><button type="button" class="btn primary" data-again="same">같은 직원으로 다시 시작</button>
       <button type="button" class="btn" data-again="other">처음부터</button></div></div>` : ''}

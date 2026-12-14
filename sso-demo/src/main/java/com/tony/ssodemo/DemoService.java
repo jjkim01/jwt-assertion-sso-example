@@ -19,7 +19,8 @@ import java.util.UUID;
 class DemoService {
 
 	/**
-	 * 시연 기록은 메모리에만 두고 오래된 것부터 버린다.
+	 * 시연 기록은 메모리에만 두고, 가장 오래 쓰이지 않은 것부터 버린다. 만든 순서로 버리면 다른 사람이 시연을
+	 * 여러 번 시작하는 사이에 진행 중인 기록이 사라질 수 있다.
 	 */
 	private static final int MAX_RUNS = 50;
 
@@ -33,7 +34,7 @@ class DemoService {
 
 	private final Recorder recorder;
 
-	private final Map<String, DemoRun> runs = Collections.synchronizedMap(new LinkedHashMap<>() {
+	private final Map<String, DemoRun> runs = Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, true) {
 		@Override
 		protected boolean removeEldestEntry(Map.Entry<String, DemoRun> eldest) {
 			return size() > MAX_RUNS;
