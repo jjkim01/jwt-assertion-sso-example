@@ -255,8 +255,17 @@ details.raw > summary { font-size: 12px; }
   .ref { position: static; max-height: none; border-left: 0; border-top: 4px solid var(--line); padding: 20px 36px 60px; }
   .tabs { top: 0; }
 }
-/* 좁은 화면: 왼쪽 레일을 위에 붙는 단계 띠로 바꿔, 본문을 내려도 전체 단계와 현재 위치가 보이게 한다 */
-@media (max-width: 900px) {
+/* 태블릿 폭: 왼쪽 레일은 그대로 두고 폭만 줄인다 */
+@media (max-width: 1000px) and (min-width: 761px) {
+  :root { --rail-w: 220px; }
+  .main { padding: 24px 24px 60px; }
+  .ref { padding: 20px 24px 60px; }
+  .step-item .w { font-size: 11px; }
+}
+.rail-toggle { display: none; }
+/* 좁은 화면: 왼쪽 레일을 위에 붙는 단계 띠로 바꿔, 본문을 내려도 전체 단계와 현재 위치가 보이게 한다.
+   "전체 단계"를 누르면 레일 전체를 왼쪽에서 서랍처럼 연다 */
+@media (max-width: 760px) {
   :root { --rail-w: 0px; }
   .top { position: static; height: auto; }
   .top-inner { padding: 10px 16px; flex-wrap: wrap; }
@@ -280,6 +289,16 @@ details.raw > summary { font-size: 12px; }
   .step-item.current > span:last-child { display: block; }
   .step-item.current .w { display: none; }
   .jwt .cols { grid-template-columns: 1fr; }
+  .rail-toggle { display: inline-block; border: 1px solid var(--line); background: var(--bg); color: var(--fg); border-radius: 6px; padding: 2px 10px; font-size: 13px; font-weight: 600; }
+  body.rail-open .side { position: fixed; top: 0; bottom: 0; left: 0; width: min(320px, 86vw); display: block; overflow-y: auto; z-index: 40;
+    padding: 14px 12px 20px; border-right: 1px solid var(--line); box-shadow: 0 0 24px rgba(0, 0, 0, .3); }
+  body.rail-open::after { content: ''; position: fixed; inset: 0; background: rgba(0, 0, 0, .35); z-index: 39; }
+  body.rail-open .who-run { display: block; }
+  body.rail-open .who-run br { display: inline; }
+  body.rail-open .group, body.rail-open .side-legend { display: block; }
+  body.rail-open .side .steps { display: block; }
+  body.rail-open .step-item, body.rail-open .step-item.current { grid-template-columns: 26px 1fr; padding: 3px 8px; }
+  body.rail-open .step-item > span:last-child, body.rail-open .step-item.current .w { display: block; }
 }
 
 /* 용어 풀이 */

@@ -387,9 +387,11 @@ function renderSide() {
     const status = S.state === 'finished' ? '로그인 완료' : S.state === 'failed' ? '거절되어 멈춤' : `진행 중 · ${S.cur + 1} / ${STEPS.length}단계`;
     // 좁은 화면에서는 위 머리글이 스크롤로 사라지므로, 위에 붙는 단계 띠에도 직원 선택으로 가는 버튼을 둔다
     html += `<div class="who-run"><b>${esc(S.run.portal)} · ${esc(S.run.employee.id)} ${esc(S.run.employee.name)}</b><br>${status}
+      <button type="button" class="rail-toggle" data-rail aria-expanded="${document.body.classList.contains('rail-open')}">${document.body.classList.contains('rail-open') ? '닫기' : '전체 단계'}</button>
       <button type="button" class="home-mini" data-home title="처음 화면(직원 선택)으로 돌아갑니다">처음부터</button></div>`;
   } else {
-    html += '<div class="who-run"><b>직원을 고르면 시작합니다</b><br>아래 단계를 차례로 지나갑니다.</div>';
+    html += `<div class="who-run"><b>직원을 고르면 시작합니다</b><br>아래 단계를 차례로 지나갑니다.
+      <button type="button" class="rail-toggle" data-rail aria-expanded="${document.body.classList.contains('rail-open')}">${document.body.classList.contains('rail-open') ? '닫기' : '전체 단계'}</button></div>`;
   }
   let open = false;
   STEPS.forEach((s, i) => {
@@ -408,9 +410,23 @@ function renderSide() {
   });
   html += '</ul><div class="side-legend"><span class="tag-s2s">서버 간</span> 서버끼리 주고받아 브라우저에는 보이지 않는 요청입니다. 시연 서비스가 중계하며 기록합니다.</div>';
   $('#side').innerHTML = html;
-  $('#side').querySelectorAll('.step-item').forEach((b) => b.addEventListener('click', () => go(Number(b.dataset.i))));
-  $('#side [data-home]')?.addEventListener('click', restart);
+  $('#side').querySelectorAll('.step-item').forEach((b) => b.addEventListener('click', () => { closeRail(); go(Number(b.dataset.i)); }));
+  $('#side [data-home]')?.addEventListener('click', () => { closeRail(); restart(); });
+  $('#side [data-rail]')?.addEventListener('click', () => { document.body.classList.toggle('rail-open'); renderSide(); });
 }
+
+/* 좁은 화면에서 서랍처럼 연 단계 목록을 닫는다 */
+function closeRail() {
+  if (!document.body.classList.contains('rail-open')) return;
+  document.body.classList.remove('rail-open');
+  renderSide();
+}
+// 서랍 밖(어두운 배경)을 누르거나 Esc를 누르면 닫는다
+// 서랍 안 버튼이 사이드바를 다시 그리면 눌린 요소가 문서에서 빠지므로, 빠진 요소의 클릭은 바깥 클릭으로 보지 않는다
+document.addEventListener('click', (e) => {
+  if (document.body.classList.contains('rail-open') && e.target.isConnected && !e.target.closest('#side')) closeRail();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeRail(); });
 
 /* ---------- 그리기: 시작 화면 ---------- */
 /* 단계에 들어가기 전에 보는 한 장짜리 큰 그림: 등장하는 넷과 두 부분 */
