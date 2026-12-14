@@ -35,11 +35,11 @@ const CHECK_NAMES = {
 
 /* key: 이 단계에서 일어나는 일을 한 문장으로. 단계 화면에서 제목 바로 아래에 크게 보인다. why: 그렇게 하는 이유 */
 const STEPS = [
-  { id: 'login', group: '준비', title: '포털 로그인', route: '브라우저 → {portal}',
+  { id: 'login', group: '준비', title: '포털 로그인', route: '브라우저 → {portal}', user: true,
     key: '직원이 회사 포털에 로그인합니다.',
     why: '포털이 직원을 알아야 JWT에 서명해 보증할 수 있습니다. 이 로그인 하나로 바깥 서비스까지 들어가는 것이 목표입니다.' },
-  { id: 'start', group: '1부 · 회사가 직원을 보증 (JWT Assertion)', title: 'nonce 발급', route: '브라우저 → books-sso',
-    key: 'books-sso가 1회용 nonce를 만들어 두 곳에 똑같이 넣습니다.',
+  { id: 'start', group: '1부 · 회사가 직원을 보증 (JWT Assertion)', title: '전자책 바로가기 클릭', route: '브라우저 → books-sso', user: true,
+    key: '"전자책 바로가기"는 books-sso 주소로 연결됩니다. books-sso는 1회용 nonce를 만들어 두 곳에 똑같이 넣습니다.',
     why: '두 곳에 같은 값을 두면, 나중에 진입 주소를 연 브라우저가 이 흐름을 시작한 그 브라우저인지 맞춰 볼 수 있습니다(6단계).' },
   { id: 'issue', title: 'nonce 들고 포털로', route: '브라우저 → {portal}', part: 'request',
     key: '브라우저가 nonce를 들고 포털로 갑니다.',
@@ -71,7 +71,7 @@ const STEPS = [
   { id: 'home', group: '서비스 이용', title: '서비스 첫 화면', route: '브라우저 → books-service',
     key: '로그인한 직원으로 서비스 첫 화면을 엽니다.',
     why: '이제부터는 세션 쿠키만으로 로그인 상태가 이어집니다. 다시 들어온 직원은 바로 이 화면을 봅니다.' },
-  { id: 'consent', title: '약관 동의 (처음 한 번)', route: '브라우저 → books-service',
+  { id: 'consent', title: '약관 동의 (처음 한 번)', route: '브라우저 → books-service', user: true,
     key: '처음 온 직원에게 개인정보 처리 동의를 직접 받습니다.',
     why: '회사는 직원이 누구인지 보증할 수 있지만, 전자책 회사가 개인정보를 처리하는 데 대한 동의는 본인만 할 수 있습니다.' },
 ];
@@ -406,9 +406,9 @@ function renderSide() {
     const clickable = !!d && i <= S.reached;
     html += `<li><button type="button" class="step-item ${cls}" data-i="${i}" ${clickable ? '' : 'disabled'} ${i === S.cur ? 'aria-current="step"' : ''}>
       <span class="num">${cls.includes('failed') ? '✕' : i + 1}</span>
-      <span><span class="t">${esc(s.title)}${s.s2s ? '<span class="tag-s2s">서버 간</span>' : ''}</span><span class="w">${esc(label)}</span></span></button></li>`;
+      <span><span class="t">${esc(s.title)}${s.s2s ? '<span class="tag-s2s">서버 간</span>' : ''}${s.user ? '<span class="tag-user">직원 행동</span>' : ''}</span><span class="w">${esc(label)}</span></span></button></li>`;
   });
-  html += '</ul><div class="side-legend"><span class="tag-s2s">서버 간</span> 서버끼리 주고받아 브라우저에는 보이지 않는 요청입니다. 시연 서비스가 중계하며 기록합니다.</div>';
+  html += '</ul><div class="side-legend"><span class="tag-user">직원 행동</span> 직원이 직접 입력하거나 누르는 단계입니다. 나머지는 브라우저가 알아서 이동합니다.<br><span class="tag-s2s">서버 간</span> 서버끼리 주고받아 브라우저에는 보이지 않는 요청입니다. 시연 서비스가 중계하며 기록합니다.</div>';
   $('#side').innerHTML = html;
   $('#side').querySelectorAll('.step-item').forEach((b) => b.addEventListener('click', () => { closeRail(); go(Number(b.dataset.i)); }));
   $('#side [data-home]')?.addEventListener('click', () => { closeRail(); restart(); });
@@ -467,6 +467,7 @@ function renderStart() {
   $('#main').innerHTML = `<section class="intro">
     <h2>회사 포털에서 전자책 서비스로, 다시 로그인하지 않고 들어가기</h2>
     <p>회사 포털에 로그인한 직원이 "전자책 바로가기"를 누르면, 전자책 서비스에 따로 가입하거나 로그인하지 않고 바로 들어갑니다. 그 사이 브라우저와 서버들이 주고받는 요청을 한 단계씩 따라갑니다.</p>
+    <p class="scenario-line">직원이 직접 하는 일은 셋뿐입니다. <b>① 포털에 로그인</b> → <b>② "전자책 바로가기" 클릭</b> → <b>③ 처음 한 번 약관 동의</b>. 나머지는 브라우저가 알아서 이동하며 일어나고, 단계마다 직원 화면에 무엇이 보이는지 함께 보여 줍니다.</p>
     ${bigPictureHtml()}
     <h2 class="pick-title">직원을 골라 시작하세요</h2>
     <p>고른 직원으로 포털에 로그인하는 데서 시작하고, 이후로는 <b>다음</b> 버튼을 누를 때마다 실제 요청을 하나씩 보냅니다.</p>
@@ -801,6 +802,85 @@ function attacksHtml(id) {
     <p>${gloss(box.intro)}</p>${items}</details>`;
 }
 
+/* ---------- 직원 시점 ---------- */
+/*
+ * 단계마다 직원이 실제로 보고 하는 일을 브라우저 모양으로 보여 준다. 화면은 그 단계에서 실제로 받은 HTML이고,
+ * 스크립트와 이동을 막은 iframe에 그린다. mark는 직원이 다음에 누를 곳에 테두리를 그린다.
+ */
+const SCENES = {
+  login: { act: '포털 로그인 화면에서 사번과 비밀번호를 넣고 로그인합니다. 로그인하면 포털 첫 화면에 "전자책 바로가기" 버튼이 보입니다.',
+    mark: 'a[href*="/sso/start"]', caption: '다음 단계에서 직원이 누를 버튼' },
+  start: { act: '"전자책 바로가기"를 누릅니다. 이 버튼은 포털 안의 페이지가 아니라 전자책 회사의 출입 관리 서버(books-sso) 주소로 연결됩니다. 회사가 전자책 서비스와 계약할 때 받아 둔 주소입니다.',
+    show: 'login', mark: 'a[href*="/sso/start"]', caption: '누른 버튼' },
+  issue: { act: '직원은 아무것도 누르지 않습니다. 브라우저가 응답을 따라 포털로 자동 이동합니다.' },
+  assertion: { act: '직원 화면은 그대로이고, 브라우저는 포털의 응답을 기다립니다. 그사이 포털 서버가 books-sso와 직접 주고받습니다.' },
+  toEntry: { act: '포털이 응답하자 브라우저가 진입 주소로 자동 이동합니다.' },
+  enter: { act: 'books-sso가 확인을 마치고 브라우저를 전자책 서비스로 보냅니다. 직원에게는 화면이 잠깐 넘어가는 것으로만 보입니다.' },
+  oidcStart: { act: '자동 이동이 이어집니다. 전자책 서비스는 직원을 books-sso로 보내 누구인지 묻습니다.' },
+  authorize: { act: '자동 이동이 이어집니다. books-sso에 이미 로그인되어 있어 로그인 화면이 나오지 않습니다.' },
+  callback: { act: '브라우저가 인가 코드를 들고 전자책 서비스로 자동 이동합니다.' },
+  token: { act: '직원 화면은 그대로이고, 브라우저는 전자책 서비스의 응답을 기다립니다. 그사이 전자책 서비스 서버가 books-sso에서 토큰을 받습니다.' },
+  session: { act: '응답이 오면 브라우저가 전자책 서비스 첫 화면으로 이동합니다.' },
+  home: { act: '전자책 서비스의 "내 서재"가 보입니다. "전자책 바로가기"를 누른 뒤로 직원이 따로 한 일은 없습니다.',
+    actRedirect: '처음 온 직원이라 "내 서재" 대신 약관 동의 화면으로 넘어갑니다. 바로가기를 누른 뒤로 직원이 따로 한 일은 없습니다.' },
+  consent: { act: '약관 동의 화면에서 필수 약관에 체크하고 "동의하고 시작하기"를 누릅니다. 그러면 "내 서재"가 보입니다.',
+    mark: 'input[name="terms"], button[type="submit"]', caption: '직원이 체크하고 누르는 곳' },
+};
+
+const isHtml = (ex) => ex && ex.status === 200 && (resHeaders(ex, 'Content-Type')[0] || '').includes('text/html') && ex.responseBody;
+
+/* 단계에서 직원 브라우저의 주소창과 화면 */
+function sceneView(id) {
+  const step = STEPS[INDEX[id]];
+  const scene = SCENES[id] || {};
+  const browserEx = (sid) => (S.data[sid]?.exchanges || []).filter((e) => e.actor === 'browser');
+  const shown = browserEx(scene.show || id);
+  const last = shown[shown.length - 1];
+  if (step.s2s) {
+    const req = browserEx(STEPS[INDEX[id] - 1].id)[0];
+    return { url: req?.url, wait: true };
+  }
+  if (step.part === 'request') return { url: last?.url, wait: true };
+  if (scene.show) {
+    const page = shown.filter(isHtml).pop();
+    return { url: page?.url, html: page?.responseBody, opened: browserEx(id)[0]?.url };
+  }
+  if (id === 'consent') {
+    const page = shown.filter(isHtml).pop();
+    return { url: page?.url, html: page?.responseBody };
+  }
+  if (!last) return {};
+  if (last.status >= 400) return { url: last.url, text: last.responseBody, failed: true };
+  if (isHtml(last)) return { url: last.url, html: last.responseBody };
+  const loc = locOf(last);
+  return { url: last.url, redirect: loc ? new URL(loc, last.url).href : null };
+}
+
+function sceneHtml(id) {
+  const scene = SCENES[id];
+  if (!scene || !S.data[id]) return '';
+  const v = sceneView(id);
+  const redirected = id === 'home' && v.redirect;
+  const act = v.failed ? '서버가 요청을 거절해, 직원 브라우저에는 아래 거절 문구만 보이고 흐름이 멈춥니다. 실제 직원도 이 화면을 보게 됩니다.'
+    : redirected ? scene.actRedirect : scene.act;
+  let view;
+  if (v.html) {
+    const style = scene.mark ? `<style>${scene.mark} { outline: 3px solid #f59e0b; outline-offset: 3px; border-radius: 4px; }</style>` : '';
+    view = `<div class="shot-wrap"><iframe class="shot" sandbox="" tabindex="-1" title="직원 브라우저에 보이는 화면" srcdoc="${esc(v.html + style)}"></iframe></div>
+      ${scene.mark && scene.caption ? `<div class="shot-cap"><span class="mark-key"></span>${esc(scene.caption)}${v.opened ? ` → ${esc(v.opened)}` : ''}</div>` : ''}`;
+  } else if (v.failed) {
+    view = `<div class="blank bad">${esc(v.text || '요청이 거절되었습니다.')}</div>`;
+  } else if (v.wait) {
+    view = '<div class="blank"><span class="spin" aria-hidden="true"></span>응답을 기다리는 중입니다. 화면은 바뀌지 않습니다.</div>';
+  } else if (v.redirect) {
+    view = `<div class="blank">화면 없이 바로 다음 주소로 넘어갑니다.<br><span class="mono">→ ${esc(v.redirect)}</span></div>`;
+  } else view = '';
+  return `<section class="scene${STEPS[INDEX[id]].user ? ' user' : ''}" aria-label="직원 시점">
+    <div class="scene-act"><span class="who">${STEPS[INDEX[id]].user ? '직원이 하는 일' : '직원에게 보이는 것'}</span>${gloss(act)}</div>
+    <div class="bwin"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="addr mono">${esc(v.url || '')}</span></div>${view}</div>
+  </section>`;
+}
+
 /* ---------- 계정 비교 ---------- */
 /* 로그인을 마친 직원의 books-sso 계정 ID(ID 토큰의 sub)를 이 브라우저에 모아, 사번이 같아도 회사가 다르면 계정이 다른 것을 보여 준다 */
 const ACCOUNTS_KEY = 'demoAccounts';
@@ -957,6 +1037,7 @@ function renderStep() {
       <button type="button" class="btn primary" data-again="same">${S.data.consent ? '같은 직원으로 한 번 더 (약관 동의가 건너뛰어지는지 보기)' : '같은 직원으로 한 번 더'}</button>
       ${S.data.consent ? '' : '<button type="button" class="btn" data-again="withdraw" title="전자책 서비스에서 이 직원의 동의를 철회한 뒤 같은 직원으로 다시 시작합니다">동의를 철회하고 약관 동의부터 다시 보기</button>'}
       <button type="button" class="btn" data-again="other">처음부터</button>${accountsHtml()}</div>` : ''}
+    ${sceneHtml(step.id)}
     <p class="key">${gloss(step.key)}</p>
     ${step.why ? `<p class="why"><b>왜?</b> ${gloss(step.why)}</p>` : ''}
     ${timerHtml(step)}

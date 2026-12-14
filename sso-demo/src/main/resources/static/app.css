@@ -153,7 +153,9 @@ body:not(.stepping) .ref { display: none; }
 .json-body > .mk { position: absolute; top: 6px; right: 0; z-index: 1; }
 .json-body pre.body { margin: 0; }
 
-.nav { display: flex; gap: 10px; align-items: center; margin: 24px 0 8px; flex-wrap: wrap; }
+/* 직원 시점 장면이 들어가 본문이 길어져도 이전·다음 버튼이 늘 보이도록 화면 아래에 붙인다 */
+.nav { display: flex; gap: 10px; align-items: center; margin: 24px 0 8px; flex-wrap: wrap;
+  position: sticky; bottom: 0; z-index: 4; background: var(--bg); padding: 12px 0; box-shadow: 0 -10px 12px -12px rgba(0, 0, 0, .25); }
 .btn { border: 1px solid var(--line); background: var(--bg); color: var(--fg); border-radius: 8px; padding: 9px 14px; }
 .btn:hover:not(:disabled) { background: var(--soft); }
 .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 700; padding: 12px 22px; font-size: 16px; }
@@ -318,3 +320,29 @@ details.raw > summary { font-size: 12px; }
 .accounts th { color: var(--muted); font-weight: 600; }
 .accounts tr.same-id td:nth-child(2), .accounts tr.same-id td:nth-child(4) { background: var(--hl); color: var(--hl-fg); }
 .accounts tr.mine td:first-child::before { content: '▶ '; color: var(--accent); }
+
+/* 직원 시점: 직원이 실제로 보고 하는 일 */
+.tag-user { display: inline-block; font-size: 11px; color: #9a5b00; background: #fff4dc; border-radius: 4px; padding: 0 5px; margin-left: 4px; font-weight: 600; }
+@media (prefers-color-scheme: dark) { .tag-user { color: #f5c26b; background: #3b2d12; } }
+.scene { margin: 22px 0 4px; border: 1px solid var(--line); border-radius: 12px; padding: 14px; background: var(--soft); max-width: 640px; }
+.scene.user { border-color: #f59e0b; }
+.scene-act { font-size: 15px; line-height: 1.6; margin-bottom: 12px; }
+.scene-act .who { display: inline-block; font-size: 12px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; margin-right: 8px; background: var(--bg); }
+.scene.user .scene-act .who { color: #fff; background: #d97706; border-color: #d97706; }
+.bwin { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
+.bwin .bar { display: flex; align-items: center; gap: 10px; padding: 6px 10px; background: #eef0f3; border-bottom: 1px solid #d0d7de; }
+.bwin .dots { display: flex; gap: 5px; flex: none; }
+.bwin .dots i { width: 9px; height: 9px; border-radius: 50%; background: #c9ced6; }
+.bwin .addr { flex: 1; min-width: 0; background: #fff; border: 1px solid #d0d7de; border-radius: 999px; padding: 2px 12px; font-size: 12px; color: #424a53;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 실제 화면을 60%로 줄여 스크린숏처럼 보여 준다 */
+.bwin .shot-wrap { height: 168px; overflow: hidden; background: #fff; }
+.bwin .shot { display: block; width: calc(100% / .6); height: calc(168px / .6); border: 0; background: #fff; transform: scale(.6); transform-origin: 0 0; }
+.bwin .shot-cap { font-size: 12px; color: #57606a; padding: 6px 10px; border-top: 1px solid #eaeef2; background: #fff; overflow-wrap: anywhere; }
+.bwin .mark-key { display: inline-block; width: 12px; height: 12px; border: 2px solid #f59e0b; border-radius: 3px; vertical-align: -2px; margin-right: 6px; }
+.bwin .blank { padding: 18px 14px; font-size: 13px; color: #57606a; background: #fff; line-height: 1.6; overflow-wrap: anywhere; }
+.bwin .blank.bad { color: #cf222e; }
+.bwin .spin { display: inline-block; width: 11px; height: 11px; border: 2px solid #c9ced6; border-top-color: #57606a; border-radius: 50%; margin-right: 8px; vertical-align: -1px; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .bwin .spin { animation: none; } }
+.intro .scenario-line { color: var(--fg); border-left: 4px solid #f59e0b; padding: 6px 12px; background: var(--soft); border-radius: 0 8px 8px 0; }
