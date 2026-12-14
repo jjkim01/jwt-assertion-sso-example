@@ -133,6 +133,80 @@ async function api(method, path) {
   return body;
 }
 
+/* ---------- 용어 풀이 ---------- */
+/* 처음 배우는 사람이 막히는 용어. 화면마다 처음 나올 때 점선 밑줄을 긋고, 올리거나 누르면 뜻을 보여 준다 */
+const GLOSSARY = {
+  'SSO': '한 번 로그인하면 다른 서비스에도 다시 로그인하지 않고 들어가는 방식(Single Sign-On).',
+  'JWT': '서명된 JSON 토큰. 내용(클레임)은 누구나 읽을 수 있지만, 서명 덕분에 한 글자라도 고치면 검증에서 걸린다.',
+  'JWT Assertion': '"이 사람은 우리 직원 E1024입니다"처럼 신원을 보증하는 JWT. 이 예제에서는 회사 포털이 서명해 books-sso에 보낸다.',
+  'nonce': '한 번만 쓰는 무작위 값. 앞뒤 요청이 같은 흐름에 속하는지 맞춰 볼 때 쓴다.',
+  'SSO_NONCE': 'books-sso가 2단계에서 브라우저에 심는 nonce 쿠키. 5분 동안, 진입 주소(/sso/enter)를 열 때만 실린다.',
+  'iss': '발급자(issuer). JWT를 만든 쪽을 가리키는 이름이다. 접속 주소가 아니라 식별용 이름이라 실제 포털 주소(company-a.localhost:8081)와 달라도 된다.',
+  'aud': '받을 곳(audience). 이 JWT를 받아야 하는 서비스. 다른 서비스로 가면 거절한다.',
+  'exp': '만료 시각(expiration). 이 시각이 지나면 JWT를 받지 않는다.',
+  'jti': 'JWT마다 다른 고유 번호(JWT ID). 같은 JWT가 두 번 오면 이 값으로 알아내 거절한다.',
+  'sub': '대상 사용자(subject). 이 토큰이 가리키는 사람의 ID.',
+  '공개키': '서명을 확인하는 데 쓰는 키. 서명은 짝이 되는 비밀키를 가진 쪽만 만들 수 있다.',
+  'JWKS': '공개키 목록을 담은 JSON(JSON Web Key Set). books-sso는 회사마다 이 목록에서 공개키를 받아 서명을 확인한다.',
+  '진입 주소': 'books-sso가 JWT를 확인한 뒤 돌려주는 1회용 주소. JWT 대신 이 주소만 브라우저로 간다.',
+  'ticket': '진입 주소에 붙는 무작위 값. 60초 동안 한 번만 쓸 수 있다.',
+  'OIDC': 'OpenID Connect. OAuth 2.0 위에 "누가 로그인했는가"를 알려 주는 ID 토큰을 더한 표준 로그인 방식.',
+  '인가 코드': '토큰으로 바꿀 수 있는 1회용 코드. 브라우저를 거쳐 전달되므로, 코드만으로는 토큰을 받을 수 없게 PKCE를 함께 쓴다.',
+  'state': '로그인을 요청할 때 만들어 세션에 두고, 돌아온 응답에 같은 값이 있는지 보는 값. 남이 만든 응답을 끼워 넣는 것을 막는다.',
+  'PKCE': '인가 코드를 가로채도 토큰으로 못 바꾸게 하는 장치. 처음에는 비밀 값(code_verifier)의 해시만 보내고, 토큰을 받을 때 원래 값을 보여 준다.',
+  'code_verifier': 'books-service만 아는 무작위 비밀 값. 토큰을 받을 때 함께 보낸다.',
+  'code_challenge': 'code_verifier의 해시(SHA-256). 인가 요청 주소에는 이 값만 실린다.',
+  'ID 토큰': 'books-sso가 서명해 books-service에 주는 JWT. 누가, 언제 로그인했는지 담는다.',
+  'CSRF': '사용자가 모르는 사이 그 사용자의 브라우저로 요청을 보내게 하는 공격(Cross-Site Request Forgery).',
+  '로그인 CSRF': '공격자가 피해자의 브라우저를 공격자 계정으로 로그인시키는 공격. 피해자가 그 계정에 올린 자료를 공격자가 보게 된다.',
+  '세션': '서버가 로그인 상태를 기억해 두는 저장소. 브라우저는 그 번호(세션 ID)만 쿠키로 가진다.',
+  '세션 ID': '서버 세션을 가리키는 번호. 브라우저는 JSESSIONID 쿠키로 이 번호를 보낸다.',
+  '세션 고정 방지': '로그인 전 세션 ID를 로그인 뒤에 그대로 쓰지 않고 새로 바꾸는 것. 공격자가 미리 심어 둔 세션 ID를 쓸모없게 만든다.',
+  '쿠키': '서버가 브라우저에 저장해 두라고 주는 작은 값. 브라우저는 같은 서버로 요청할 때 함께 보낸다.',
+  'Basic 인증': '아이디와 비밀번호를 Authorization 헤더에 담아 보내는 방식. 여기서는 books-service가 books-sso에 등록된 클라이언트 ID와 비밀을 보낸다.',
+  '클라이언트': 'books-sso에 미리 등록되어 토큰을 받을 수 있는 서비스. 여기서는 books-service.',
+  'CSRF 토큰': '양식마다 서버가 넣어 두는 무작위 값. 다른 사이트가 몰래 만든 양식 제출을 걸러 낸다.',
+};
+const GLOSS_RE = new RegExp(Object.keys(GLOSSARY).sort((a, b) => b.length - a.length)
+  .map((t) => (/^[\w ]+$/.test(t) ? `(?<![\\w])${t}(?![\\w])` : t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('|'), 'g');
+let glossUsed = new Set();
+
+/* 글을 이스케이프하면서, 화면에서 처음 나온 용어에만 풀이를 단다 */
+function gloss(text) {
+  let out = ''; let last = 0;
+  for (const m of String(text ?? '').matchAll(GLOSS_RE)) {
+    out += esc(text.slice(last, m.index));
+    const term = m[0];
+    if (glossUsed.has(term)) out += esc(term);
+    else { glossUsed.add(term); out += `<span class="tip" tabindex="0" data-tip="${esc(GLOSSARY[term])}">${esc(term)}</span>`; }
+    last = m.index + term.length;
+  }
+  return out + esc(String(text ?? '').slice(last));
+}
+
+/* 풀이 말풍선 하나를 화면 안쪽에 맞춰 띄운다. 마우스는 올릴 때, 터치와 키보드는 눌러 초점이 갈 때 보인다 */
+function setupTips() {
+  const box = document.createElement('div');
+  box.id = 'tipbox'; box.setAttribute('role', 'tooltip'); box.hidden = true;
+  document.body.append(box);
+  const show = (el) => {
+    box.textContent = el.dataset.tip; box.hidden = false;
+    const r = el.getBoundingClientRect(); const w = box.offsetWidth; const h = box.offsetHeight;
+    const left = Math.min(Math.max(8, r.left), innerWidth - w - 8);
+    const top = r.bottom + 8 + h > innerHeight ? r.top - h - 8 : r.bottom + 8;
+    box.style.left = `${left}px`; box.style.top = `${top}px`;
+    el.setAttribute('aria-describedby', 'tipbox');
+  };
+  const hide = (el) => { box.hidden = true; el?.removeAttribute('aria-describedby'); };
+  document.addEventListener('mouseover', (e) => { const el = e.target.closest?.('.tip'); if (el) show(el); });
+  document.addEventListener('mouseout', (e) => { const el = e.target.closest?.('.tip'); if (el && !el.contains(e.relatedTarget) && document.activeElement !== el) hide(el); });
+  document.addEventListener('focusin', (e) => { if (e.target.classList?.contains('tip')) show(e.target); });
+  document.addEventListener('focusout', (e) => { if (e.target.classList?.contains('tip')) hide(e.target); });
+  // 용어를 눌러도 감싼 항목의 동작(근거 위치로 이동)은 일으키지 않는다
+  document.addEventListener('click', (e) => { if (e.target.closest?.('.tip')) e.stopPropagation(); }, true);
+  addEventListener('scroll', () => { box.hidden = true; }, true);
+}
+
 /* ---------- 상태 ---------- */
 function stepFor(path) {
   if (path === '/' && S.data.consent) return ['consent'];
@@ -660,12 +734,12 @@ function attacksHtml(id) {
       const count = st.view.preparation.length ? `공격자가 준비한 요청 ${st.view.preparation.length}개와 공격 요청·응답` : '보낸 요청·응답과 JWT';
       result = `<div class="verdict">${verdict(def, st.view)}${changedHtml(r)}<details class="raw"><summary>참고: ${count}</summary>${detail}</details></div>`;
     }
-    return `<div class="attack"><div class="attack-row"><div class="what"><b>${esc(def.title)}</b><span>${esc(def.what)}</span></div>
+    return `<div class="attack"><div class="attack-row"><div class="what"><b>${gloss(def.title)}</b><span>${gloss(def.what)}</span></div>
       <button type="button" class="btn" data-attack="${def.kind}" ${st.busy ? 'disabled' : ''}>${st.busy ? '보내는 중…' : st.view ? '다시 보내기' : '보내 보기'}</button></div>${result}</div>`;
   }).join('');
   return `<details class="practice" ${S.practiceOpen ? 'open' : ''}><summary><span class="eyebrow">선택 실습</span>
       <b>이 단계에서 공격해 보기</b><span class="count">${tried} / ${box.list.length} 시도</span></summary>
-    <p>${esc(box.intro)}</p>${items}</details>`;
+    <p>${gloss(box.intro)}</p>${items}</details>`;
 }
 
 /* ---------- 그리기: 단계 화면 ---------- */
@@ -695,7 +769,7 @@ function routeHtml(step) {
 /* "state: 설명 (용어)"처럼 쓴 문장에서 앞의 이름은 굵게, 끝의 괄호 용어는 작은 꼬리표로 보여 준다 */
 function pointHtml(text) {
   const m = text.match(/^(?:([\w_]+): )?(.*?)(?: \(([^)]+)\))?$/);
-  return `${m[1] ? `<b class="term">${esc(m[1])}</b> ` : ''}${esc(m[2])}${m[3] ? ` <span class="tag">${esc(m[3])}</span>` : ''}`;
+  return `${m[1] ? `<b class="term">${gloss(m[1])}</b> ` : ''}${gloss(m[2])}${m[3] ? ` <span class="tag">${gloss(m[3])}</span>` : ''}`;
 }
 
 /* ---------- 거절 이유와 남은 시간 ---------- */
@@ -763,6 +837,7 @@ function startTimer() {
 }
 
 function renderStep() {
+  glossUsed = new Set();
   const step = STEPS[S.cur];
   const groupOf = (i) => { for (let k = i; k >= 0; k--) if (STEPS[k].group) return STEPS[k].group; return ''; };
   const finished = S.state === 'finished' && loadedAfter(S.cur) === -1;
@@ -771,7 +846,7 @@ function renderStep() {
   // 정상 흐름에서는 늘 맞으므로 표시하지 않고, 실제 값이 예상과 다를 때만 알린다
   const pill = { bad: '<span class="pill bad" title="실제로 오간 값이 이 설명과 다릅니다">✕ 예상과 다름</span>' };
   const checkItems = items.map((c) => (c.n
-    ? `<li class="${c.cls}" data-mk="${c.n}" tabindex="0" role="button" title="데이터에서 ${c.n}번 위치로 갑니다"><span class="mk">${c.n}</span><span class="txt">${pointHtml(c.text)}</span>${pill[c.cls] || ''}</li>`
+    ? `<li class="${c.cls}" data-mk="${c.n}" tabindex="0" role="button"><span class="mk">${c.n}</span><span class="txt">${pointHtml(c.text)}</span>${pill[c.cls] || ''}</li>`
     : `<li class="${c.cls}"><span class="mk none"></span><span class="txt">${pointHtml(c.text)}</span>${pill[c.cls] || ''}</li>`)).join('');
 
   $('#main').innerHTML = `
@@ -791,7 +866,7 @@ function renderStep() {
       <button type="button" class="btn primary" data-again="same">${S.data.consent ? '같은 직원으로 한 번 더 (약관 동의가 건너뛰어지는지 보기)' : '같은 직원으로 한 번 더'}</button>
       ${S.data.consent ? '' : '<button type="button" class="btn" data-again="withdraw" title="전자책 서비스에서 이 직원의 동의를 철회한 뒤 같은 직원으로 다시 시작합니다">동의를 철회하고 약관 동의부터 다시 보기</button>'}
       <button type="button" class="btn" data-again="other">처음부터</button></div>` : ''}
-    <p class="key">${esc(step.key)}</p>
+    <p class="key">${gloss(step.key)}</p>
     ${timerHtml(step)}
     ${checkItems ? `<ol class="checks">${checkItems}</ol>` : ''}
     ${navHtml()}
@@ -906,6 +981,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowLeft') { e.preventDefault(); back(); }
 });
 $('#restart').addEventListener('click', restart);
+setupTips();
 
 /* 새로고침해도 진행 중인 시연을 이어서 보여 준다 */
 (async function init() {
