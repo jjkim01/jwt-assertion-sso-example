@@ -111,7 +111,11 @@ sequenceDiagram
    키를 바꿀 때는 새 키를 `keys` 배열에 함께 올려 두면, `books-sso`가 `kid`로 맞는 키를 골라 검증합니다.
 
 2. "전자책 바로가기" 버튼을 `http://sso.localhost:9000/sso/start?company=<회사 코드>`로 연결합니다.
-3. `/sso/issue`에서 `nonce`를 받으면 위 예시와 같은 JWT를 서명해 보내고, 응답으로 받은 진입 주소로 사용자를 보냅니다.
+3. `/sso/issue`에서 `nonce`를 받으면 위 예시와 같은 JWT를 서명해 보내고, 응답으로 받은 진입 주소로 사용자를 보냅니다. JWT가 거절되면 `400`과 함께 OAuth 2.0 오류 형식([RFC 6749 5.2](https://www.rfc-editor.org/rfc/rfc6749#section-5.2))의 `{"error": "invalid_grant", "error_description": "expired"}`처럼 거절 이유를 받습니다.
+
+브라우저가 여는 `/sso/start`와 `/sso/enter`의 거절은 Problem Details 형식([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457), `application/problem+json`)으로, `detail`에 사용자가 읽을 문구를, `code`에 거절 이유를 담습니다.
+
+진입 주소는 한 번만, 짧은 시간 안에만 쓸 수 있습니다. 실제 브라우저는 응답을 받자마자 넘어가므로 기본값은 진입 주소 60초, `SSO_NONCE` 쿠키 5분으로 짧게 두어 새어 나간 주소나 값이 쓰일 틈을 줄입니다. 이 예제는 시연 화면에서 단계마다 멈춰 설명을 읽으므로 `books-sso.entry.ticket-lifetime=10m`, `books-sso.entry.nonce-lifetime=15m`로 늘려 두었습니다.
 
 ## 시작하기
 
@@ -186,10 +190,11 @@ JDK 21이 필요합니다. `bootRun` 명령은 터미널을 하나씩 열어 실
 
 ```bash
 docker compose up -d --build
-./gradlew :sso-demo:e2eTest   # 진입 주소 만료를 실제로 기다려 1분 남짓 걸립니다
+./gradlew :sso-demo:e2eTest                    # 1분 안쪽
+./gradlew :sso-demo:e2eTest -Pe2e.slow=true    # 진입 주소 만료를 실제로 기다리는 테스트까지, 10분 넘게
 ```
 
-사용자마다 끝까지 로그인되는지, 같은 사번이라도 회사가 다르면 다른 계정이 되는지, 동의를 철회하면 동의 화면이 다시 나오는지, 동시에 여러 시연을 진행해도 서버 간 기록이 섞이지 않는지, 공격 8가지가 각각 정해진 검증에서 막히는지 확인합니다. 시연 화면에 적힌 시간 규칙(진입 주소 60초, SSO_NONCE 쿠키 5분, JWT 만료)이 서버의 실제 동작과 같은지도 확인해, 서버를 바꾸고 화면 설명을 그대로 두면 이 테스트가 실패합니다. 다른 주소에 띄웠다면 `-Pe2e.baseUrl=http://...`로 지정합니다.
+사용자마다 끝까지 로그인되는지, 같은 사번이라도 회사가 다르면 다른 계정이 되는지, 동의를 철회하면 동의 화면이 다시 나오는지, 동시에 여러 시연을 진행해도 서버 간 기록이 섞이지 않는지, 공격 8가지가 각각 정해진 검증에서 막히는지 확인합니다. 시연 화면에 적힌 시간 규칙(시연용 진입 주소 10분, SSO_NONCE 쿠키 15분, JWT 만료)이 서버의 실제 동작과 같은지도 확인해, 서버를 바꾸고 화면 설명을 그대로 두면 이 테스트가 실패합니다. 다른 주소에 띄웠다면 `-Pe2e.baseUrl=http://...`로 지정합니다.
 
 ## 참고
 
