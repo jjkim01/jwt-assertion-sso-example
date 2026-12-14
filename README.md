@@ -108,8 +108,8 @@ sequenceDiagram
 | :--- | :--- | :--- |
 | 회사 코드 | 전자책 서비스가 고객사마다 정해 주는 이름 | `company-a` |
 | 발급자 이름 | 고객사가 정해 알려 주는 고정된 이름. JWT의 `iss`에 넣습니다 | `https://company-a.example` |
-| 공개키 주소 | 고객사가 1에서 공개키를 올리는 주소 | `http://company-a.localhost:8081/.well-known/jwks.json` |
-| 서명 요청 주소 | 고객사가 3을 처리하는 주소 | `http://company-a.localhost:8081/sso/issue` |
+| 공개키 주소 | 고객사가 서명 검증용 공개키를 올려 두는 주소. 전자책 서비스가 이 주소에서 공개키를 받아 JWT 서명을 확인합니다 | `http://company-a.localhost:8081/.well-known/jwks.json` |
+| 서명 요청 주소 | 바로가기 버튼을 누른 사용자가 되돌아오는 고객사 포털 주소. 여기서 사용자 정보를 JWT로 서명해 전자책 서비스에 보냅니다 | `http://company-a.localhost:8081/sso/issue` |
 
 **구현할 것**
 
