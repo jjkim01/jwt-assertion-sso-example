@@ -742,7 +742,7 @@ function checks(id) {
     }
     case 'consent': {
       const post = d.exchanges.find((e) => e.method === 'POST');
-      if (post) ok(post.status === 302, '필수 약관에 동의하면 회원으로 저장하고 첫 화면으로 갑니다.', [{ method: 'POST', side: 'req', param: 'terms' }, { method: 'POST', status: true }]);
+      if (post) ok(post.status === 302, '필수 약관에 동의하면 전자책 서비스가 회원으로 저장하고, 전자책 서비스 첫 화면("내 서재")으로 보냅니다.', [{ method: 'POST', side: 'req', param: 'terms' }, { method: 'POST', status: true }]);
       else info('동의 화면을 받았습니다. 필수 약관에만 동의하고 계속합니다.', { method: 'GET', status: true });
       break;
     }
