@@ -93,12 +93,12 @@ const ATTACKS = {
   assertion: {
     intro: '포털이 보낸 위 JWT를 바탕으로 값을 하나만 바꿔 books-sso에 직접 보냅니다. 바꾼 값 말고는 정상이 되도록 jti와 시각은 새로 넣습니다. 서명이 필요한 경우 시연 서비스가 포털의 서명 키 파일을 읽어 서명합니다(포털이 잘못 만든 JWT를 흉내 냅니다).',
     list: [
-      { kind: 'replay', title: '같은 JWT 다시 보내기', what: '가로챈 JWT를 그대로 다시 보냅니다.', harm: 'JWT를 한 번 가로챈 사람이 그 직원으로 몇 번이고 로그인합니다.', expect: 'replayed' },
+      { kind: 'unknown-issuer', title: '등록되지 않은 발급자', what: 'iss를 계약하지 않은 회사로 바꿉니다.', harm: '계약하지 않은 곳이 자기 키로 JWT를 만들어 들어옵니다.', expect: 'unregistered_issuer' },
       { kind: 'alg-none', title: '서명 없는 JWT (alg: none)', what: '헤더를 none으로 바꾸고 서명을 뺍니다.', harm: '키가 없어도 아무나 JWT를 만들어 어떤 직원으로든 로그인합니다.', expect: 'invalid_signature' },
       { kind: 'other-company-key', title: '다른 회사 키로 서명', what: 'iss는 그대로 두고 다른 회사의 키로 서명합니다(다른 회사 행세).', harm: '한 회사가 다른 회사 직원인 척하며 그 회사 계정으로 로그인합니다.', expect: 'invalid_signature' },
       { kind: 'wrong-audience', title: '다른 서비스용 JWT', what: 'aud를 다른 서비스 주소로 바꿉니다.', harm: '다른 서비스에 보낸 JWT를 가져와 이 서비스에 로그인합니다.', expect: 'wrong_audience' },
       { kind: 'expired', title: '만료된 JWT', what: 'exp를 2분 전으로 바꿉니다.', harm: '오래전에 새어 나간 JWT도 언제까지나 쓸 수 있습니다.', expect: 'expired' },
-      { kind: 'unknown-issuer', title: '등록되지 않은 발급자', what: 'iss를 계약하지 않은 회사로 바꿉니다.', harm: '계약하지 않은 곳이 자기 키로 JWT를 만들어 들어옵니다.', expect: 'unregistered_issuer' },
+      { kind: 'replay', title: '같은 JWT 다시 보내기', what: '가로챈 JWT를 그대로 다시 보냅니다.', harm: 'JWT를 한 번 가로챈 사람이 그 직원으로 몇 번이고 로그인합니다.', expect: 'replayed' },
     ],
   },
   toEntry: {
@@ -612,18 +612,18 @@ function checks(id) {
       const [form, post] = d.exchanges;
       const before = cookieValue(setCookie(form, 'JSESSIONID'), 'JSESSIONID');
       const after = cookieValue(setCookie(post, 'JSESSIONID'), 'JSESSIONID');
-      info('사번·비밀번호와 CSRF 토큰을 보냅니다.', { side: 'req', method: 'POST', param: ['username', 'password', '_csrf'] });
       if (before) info('로그인 화면을 열 때 CSRF 토큰을 보관하려고 세션이 먼저 생깁니다.', { side: 'res', method: 'GET', url: '/login', h: 'Set-Cookie', has: 'JSESSIONID' });
+      info('사번·비밀번호와 CSRF 토큰을 보냅니다.', { side: 'req', method: 'POST', param: ['username', 'password', '_csrf'] });
       if (before && after) ok(before !== after, '로그인하면 그 세션 ID를 새 값으로 바꿉니다. (세션 고정 방지)', { side: 'res', method: 'POST', h: 'Set-Cookie', has: 'JSESSIONID' });
       break;
     }
     case 'start': {
       const nonce = param(locOf(ex), 'nonce');
       const cookie = cookieValue(setCookie(ex, 'SSO_NONCE'), 'SSO_NONCE');
-      ok(nonce && nonce === cookie, '쿠키와 포털로 가는 주소에 같은 nonce가 들어갑니다.',
-        [{ side: 'res', h: 'Set-Cookie', has: 'SSO_NONCE' }, { h: 'Location', param: 'nonce' }], 'nonce가 쿠키와 주소에 같이 들어 있지 않습니다.');
+      info('company 값으로 미리 등록된 포털 주소를 찾아 그곳으로만 보냅니다.', [{ side: 'req', query: 'company' }, { h: 'Location' }]);
+      ok(nonce && nonce === cookie, '포털로 가는 주소와 쿠키에 같은 nonce가 들어갑니다.',
+        [{ h: 'Location', param: 'nonce' }, { side: 'res', h: 'Set-Cookie', has: 'SSO_NONCE' }], 'nonce가 쿠키와 주소에 같이 들어 있지 않습니다.');
       info('이 쿠키는 진입 주소를 열 때만 실리고, 스크립트로 읽을 수 없습니다.', { side: 'res', h: 'Set-Cookie', has: 'SSO_NONCE' });
-      info('미리 등록된 포털 주소로만 보냅니다.', { h: 'Location' });
       break;
     }
     case 'issue': {
@@ -636,11 +636,14 @@ function checks(id) {
       const s = d.exchanges.find((e) => e.url.endsWith('/sso/assertion'));
       const t = tokenOf('assertion', 'assertion');
       if (t) {
-        ok(t.claims.nonce === startNonce, 'nonce가 2단계에서 만든 값과 같습니다.', { tab: 'jwt', claim: 'nonce' });
-        info('iss의 회사 공개키로만 서명을 확인합니다.', { tab: 'jwt', claim: 'iss' });
+        // books-sso가 확인하는 순서대로: iss와 서명 → aud → exp → jti 재사용 → nonce 보관
+        info('iss로 회사를 찾고, 그 회사 공개키로만 서명을 확인합니다.', { tab: 'jwt', claim: 'iss' });
+        info('aud가 books-sso의 이 주소여야 합니다.', { tab: 'jwt', claim: 'aud' });
         // books-sso는 iat를 보지 않고, 받은 시각 기준으로 exp가 60초(시계 오차 10초 허용) 안인지만 본다
         const received = timeOf(s);
-        ok(!received || t.claims.exp * 1000 - received <= 70_000, 'exp는 받은 때부터 60초 안이어야 합니다. jti는 매번 새 값입니다.', { tab: 'jwt', claim: ['exp', 'jti'] });
+        ok(!received || t.claims.exp * 1000 - received <= 70_000, 'exp는 받은 때부터 60초 안이어야 합니다.', { tab: 'jwt', claim: 'exp' });
+        info('jti가 이미 쓴 값이면 거절합니다. 포털은 JWT마다 새 값을 넣습니다.', { tab: 'jwt', claim: 'jti' });
+        ok(t.claims.nonce === startNonce, 'nonce는 2단계에서 만든 값과 같습니다. 6단계에서 쿠키와 맞춰 보려고 보관합니다.', { tab: 'jwt', claim: 'nonce' });
       }
       if (s) {
         const entry = (() => { try { return JSON.parse(s.responseBody).entry_url; } catch { return null; } })();
@@ -651,16 +654,17 @@ function checks(id) {
     case 'toEntry': {
       const loc = locOf(ex) || '';
       if (ex.status === 302) {
-        ok(loc.includes('/sso/enter?ticket='), '주소에는 ticket 하나만 붙습니다. 60초 안에 한 번만 쓸 수 있습니다.', { h: 'Location', param: 'ticket' });
         ok(!loc.includes('eyJ'), 'JWT는 주소창에도, 브라우저 기록에도 남지 않습니다.', { h: 'Location' });
+        ok(loc.includes('/sso/enter?ticket='), '주소에는 ticket 하나만 붙습니다. 60초 안에 한 번만 쓸 수 있습니다.', { h: 'Location', param: 'ticket' });
       }
       break;
     }
     case 'enter': {
       const cookie = reqHeader(ex, 'Cookie') || '';
-      ok(cookie.includes('SSO_NONCE='), 'SSO_NONCE 쿠키를 JWT의 nonce와 비교합니다.', { side: 'req', h: 'Cookie' });
+      info('ticket을 쓴 것으로 처리하고, 4단계에서 보관한 JWT 내용을 꺼냅니다.', { query: 'ticket' });
+      ok(cookie.includes('SSO_NONCE='), '보내온 SSO_NONCE 쿠키를 JWT의 nonce와 비교합니다.', { side: 'req', h: 'Cookie' });
+      ok((setCookie(ex, 'SSO_NONCE') || '').includes('Max-Age=0'), 'SSO_NONCE는 결과와 상관없이 바로 지워 다시 쓸 수 없습니다.', { side: 'res', h: 'Set-Cookie', has: 'SSO_NONCE' });
       if (ex.status === 302) ok(!!setCookie(ex, 'JSESSIONID'), '같으면 books-sso 로그인 세션을 만듭니다.', { side: 'res', h: 'Set-Cookie', has: 'JSESSIONID' });
-      ok((setCookie(ex, 'SSO_NONCE') || '').includes('Max-Age=0'), 'SSO_NONCE는 바로 지워 다시 쓸 수 없습니다.', { side: 'res', h: 'Set-Cookie', has: 'SSO_NONCE' });
       break;
     }
     case 'oidcStart': {
@@ -669,6 +673,7 @@ function checks(id) {
       info('nonce: ID 토큰에 그대로 돌아와야 하는 값입니다.', { h: 'Location', param: 'nonce' });
       ok(param(loc, 'code_challenge_method') === 'S256', 'code_challenge: 코드를 가로채도 토큰으로 못 바꾸게 합니다. (PKCE)',
         { h: 'Location', param: ['code_challenge', 'code_challenge_method'] });
+      if (setCookie(ex, 'JSESSIONID')) info('state와 code_verifier는 books-service 세션에 보관합니다. 그래서 여기서 세션이 생깁니다.', { side: 'res', h: 'Set-Cookie', has: 'JSESSIONID' });
       break;
     }
     case 'authorize': {
