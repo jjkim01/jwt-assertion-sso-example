@@ -335,14 +335,6 @@ details.raw > summary { font-size: 12px; }
 .attack .harm { display: block; margin-top: 3px; font-size: 13px; color: var(--bad); }
 
 /* 계정 비교 */
-.accounts-box { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
-.accounts-box h4 { margin: 0 0 8px; font-size: 14px; }
-.accounts-box p { margin: 8px 0 0; font-size: 13px; }
-.accounts { border-collapse: collapse; font-size: 13px; width: 100%; display: block; overflow-x: auto; }
-.accounts th, .accounts td { text-align: left; padding: 4px 10px 4px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
-.accounts th { color: var(--muted); font-weight: 600; }
-.accounts tr.same-id td:nth-child(2), .accounts tr.same-id td:nth-child(4) { background: var(--hl); color: var(--hl-fg); }
-.accounts tr.mine td:first-child::before { content: '▶ '; color: var(--accent); }
 
 /* 직원 시점: 직원이 실제로 보고 하는 일 */
 .tag-user { display: inline-block; font-size: 11px; color: #9a5b00; background: #fff4dc; border-radius: 4px; padding: 0 5px; margin-left: 4px; font-weight: 600; }
