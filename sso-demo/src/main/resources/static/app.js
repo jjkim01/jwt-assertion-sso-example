@@ -13,6 +13,20 @@ const ACTORS = {
 };
 const SERVER_ACTORS = new Set(['company-a', 'company-b', 'books-service', 'attacker']);
 const REASONS = { 200: 'OK', 302: 'Found', 400: 'Bad Request', 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not Found', 409: 'Conflict', 500: 'Internal Server Error', 502: 'Bad Gateway' };
+/* HTTP를 처음 보는 사람을 위해 상태 코드와 헤더 이름 옆에 붙이는 뜻 */
+const STATUS_MEANINGS = {
+  200: '성공', 302: '다른 주소로 이동하라', 400: '잘못된 요청이라 거절', 401: '인증이 필요함', 403: '허용하지 않아 거절',
+  404: '찾을 수 없음', 409: '지금은 할 수 없음', 500: '서버 오류', 502: '중간 서버 오류',
+};
+const HEADER_MEANINGS = {
+  location: '이동할 주소', 'set-cookie': '브라우저에 쿠키 저장', cookie: '저장된 쿠키를 함께 보냄',
+  'content-type': '본문 형식', authorization: '보내는 쪽 인증', host: '받는 서버',
+};
+const CLAIM_MEANINGS = {
+  iss: '발급자', sub: '대상 사용자', aud: '받을 곳', exp: '만료 시각', iat: '발급 시각', nbf: '이때부터 유효', jti: 'JWT 고유 번호',
+  nonce: '1회용 값', name: '이름', auth_time: '로그인한 시각', azp: '받는 클라이언트', sid: '로그인 세션 ID', company: '회사',
+  kid: '서명 키 ID', alg: '서명 알고리즘', typ: '형식', scope: '허용 범위', client_id: '클라이언트 ID',
+};
 const CHECK_NAMES = {
   unregistered_issuer: '발급자(iss) 확인', invalid_signature: '서명 확인', wrong_audience: 'aud 확인',
   expired: '만료(exp) 확인', lifetime_too_long: '수명 확인', missing_claim: '필수 클레임 확인',
@@ -366,7 +380,7 @@ function bodyHtml(text, side, mk = [], dim = false) {
   // 화면 HTML은 흐름을 따라가는 데 필요 없어 접어 둔다
   if (/^\s*<!DOCTYPE html/i.test(text)) return `<details class="${dim ? 'dim' : ''}"><summary>HTML 본문 보기</summary><pre class="body">${esc(text)}</pre></details>`;
   const own = mk.filter(({ ref }) => sideOk(ref, side) && !ref.h);
-  if (FORM.test(text.trim())) return `<div class="form-body"><div class="part-label">본문 (폼)</div>${paramsHtml(text.trim(), own, 'param', dim)}</div>`;
+  if (FORM.test(text.trim())) return `<div class="form-body"><div class="part-label">본문 (양식으로 보낸 값)</div>${paramsHtml(text.trim(), own, 'param', dim)}</div>`;
   let shown = text;
   try { shown = JSON.stringify(JSON.parse(text), null, 2); } catch { /* JSON이 아니면 그대로 */ }
   const ns = own.filter(({ ref }) => ref.body).map((m) => m.n);
@@ -382,7 +396,8 @@ function headersHtml(headers, side, mk = [], dim = false) {
       ? esc(h.value.slice(0, q)) + paramsHtml(h.value.slice(q + 1), on, 'param', dim)
       : esc(h.value);
     const ns = on.filter(({ ref }) => !ref.param).map((m) => m.n);
-    return `<tr class="${ns.length ? 'hl' : on.length ? '' : dim ? 'dim' : ''}"><td>${badges(ns)}${esc(h.name)}:</td><td>${value}</td></tr>`;
+    const meaning = HEADER_MEANINGS[h.name.toLowerCase()];
+    return `<tr class="${ns.length ? 'hl' : on.length ? '' : dim ? 'dim' : ''}"><td>${badges(ns)}${esc(h.name)}:${meaning ? `<span class="meaning">${esc(meaning)}</span>` : ''}</td><td>${value}</td></tr>`;
   }).join('');
   return `<table class="hdrs mono">${rows}</table>`;
 }
@@ -403,7 +418,7 @@ function exchangeHtml(ex, opt = {}) {
   const reqCollapsed = `<div class="msg"><details ${reqMarked ? 'open' : ''}><summary>보낸 요청: ${esc(ex.method)} ${esc(short(u.pathname + u.search, 70))}</summary>${reqBody}</details></div>`;
   const sc = Math.floor(ex.status / 100);
   const st = mk.filter(({ ref }) => ref.status).map((m) => m.n);
-  const resPart = `<div class="msg"><h4>받은 응답</h4><div class="line mono ${st.length ? 'hl' : ''}">${badges(st)}HTTP/1.1 <span class="status s${sc}">${ex.status}</span> ${esc(REASONS[ex.status] || '')}</div>
+  const resPart = `<div class="msg"><h4>받은 응답</h4><div class="line mono ${st.length ? 'hl' : ''}">${badges(st)}HTTP/1.1 <span class="status s${sc}">${ex.status}</span> ${esc(REASONS[ex.status] || '')}${STATUS_MEANINGS[ex.status] ? `<span class="meaning inline">${esc(STATUS_MEANINGS[ex.status])}</span>` : ''}</div>
       ${headersHtml(ex.responseHeaders, 'res', mk, dim)}${bodyHtml(ex.responseBody, 'res', mk, dim)}</div>`;
   const resLater = `<div class="msg muted">응답은 ${esc(opt.laterStep || '')} 단계에서 봅니다. 그 사이에 서버 간 요청이 먼저 오갑니다.</div>`;
   return `<div class="ex ${server ? 's2s' : ''}">
@@ -419,7 +434,8 @@ function claimsHtml(claims, mk, dim) {
   return JSON.stringify(claims, null, 2).split('\n').map((line) => {
     const key = line.match(/^\s*"(\w+)":/)?.[1];
     const m = line.match(/^\s*"(\w+)": (\d{9,})/);
-    const text = m && times.has(m[1]) ? `${line}   // ${fmtTime(Number(m[2]))}` : line;
+    const note = [CLAIM_MEANINGS[key], m && times.has(m[1]) ? fmtTime(Number(m[2])) : null].filter(Boolean).join(' · ');
+    const text = note ? `${line}   // ${note}` : line;
     const ns = key ? mk.filter(({ ref }) => asList(ref.claim).includes(key)).map((x) => x.n) : [];
     return `<span class="ln ${ns.length ? 'hl' : dim && key ? 'dim' : ''}">${esc(text)}${badges(ns)}</span>`;
   }).join('\n');

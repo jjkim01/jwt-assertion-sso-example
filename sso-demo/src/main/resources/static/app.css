@@ -175,6 +175,10 @@ kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4p
 .hdrs { width: 100%; border-collapse: collapse; margin-top: 4px; }
 .hdrs td { vertical-align: top; padding: 2px 0; word-break: break-all; }
 .hdrs td:first-child { white-space: nowrap; color: var(--muted); padding-right: 10px; width: 1%; }
+/* 헤더 이름 아래, 상태 줄 옆에 붙이는 한국어 뜻 */
+.meaning { display: block; font: 11px/1.3 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif; color: var(--muted); }
+.meaning.inline { display: inline-block; margin-left: 8px; font-weight: 400; }
+.hl .meaning { color: inherit; opacity: .8; }
 pre.body { background: var(--code-bg); color: var(--code-fg); padding: 10px 12px; border-radius: 6px; margin: 8px 0 0;
   white-space: pre-wrap; word-break: break-all; max-height: 260px; overflow: auto; }
 .muted { color: var(--muted); font-size: 13px; }
