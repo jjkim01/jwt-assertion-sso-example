@@ -100,11 +100,38 @@ sequenceDiagram
 
 ## 연동하는 고객사가 할 일
 
-고객사는 아래 세 가지만 준비하면 됩니다. 예제의 `company-portal`에 이미 구현되어 있습니다.
+예제의 `company-portal`이 아래 내용을 구현한 고객사 포털입니다. 주소와 값은 예제 기준입니다.
 
-1. RSA 키 쌍을 만들고 공개키를 [JWKS](https://www.rfc-editor.org/rfc/rfc7517) 주소(예: `http://company-a.localhost:8081/.well-known/jwks.json`)로 공개합니다. 키를 바꿀 때는 새 키를 기존 키와 함께 올려 두고, JWT 헤더의 `kid`에 서명한 키의 ID를 넣습니다.
-2. "전자책 바로가기" 버튼을 `http://sso.localhost:9000/sso/start?company=<회사 코드>`로 연결합니다.
-3. `/sso/issue`에서 `nonce`를 받으면 위와 같은 JWT를 서명해 `/sso/assertion`으로 보내고, 응답으로 받은 진입 주소로 사용자를 바로 보냅니다. 진입 주소는 한 번만, 60초 안에만 쓸 수 있습니다(이 예제는 시연을 위해 10분). JWT가 거절되면 응답(`{"error": "invalid_grant", "error_description": "expired"}`)의 `error_description`에서 이유를 확인합니다.
+**계약할 때 주고받는 값**
+
+| 값 | 설명 | 예제 |
+| :--- | :--- | :--- |
+| 회사 코드 | 전자책 서비스가 고객사마다 정해 주는 이름 | `company-a` |
+| 발급자 이름 | 고객사가 정해 알려 주는 고정된 이름. JWT의 `iss`에 넣습니다 | `https://company-a.example` |
+| 공개키 주소 | 고객사가 1에서 공개키를 올리는 주소 | `http://company-a.localhost:8081/.well-known/jwks.json` |
+| 서명 요청 주소 | 고객사가 3을 처리하는 주소 | `http://company-a.localhost:8081/sso/issue` |
+
+**구현할 것**
+
+1. **서명 키 공개**: RSA 키 쌍을 만들고, 공개키를 [JWKS](https://www.rfc-editor.org/rfc/rfc7517)(공개키 목록을 담는 JSON 형식)로 공개키 주소에 올립니다. 각 키에는 키 ID(`kid`)를 붙이고, 개인키는 고객사 서버에만 둡니다. 키를 바꿀 때는 새 키를 기존 키와 함께 올려 둡니다.
+2. **바로가기 버튼**: 포털의 "전자책 바로가기" 버튼을 `http://sso.localhost:9000/sso/start?company=company-a`(마지막 값은 회사 코드)로 연결합니다.
+3. **서명 요청 처리**: 버튼을 누른 사용자는 서명 요청 주소로 `?nonce=<임의 문자열>`을 붙여 되돌아옵니다. 이 요청을 받으면 아래 순서로 처리합니다.
+   1. 포털에 로그인한 사용자인지 확인합니다. 로그인하지 않았다면 로그인시킨 뒤 이어 갑니다.
+   2. 아래 내용으로 JWT를 만들어 개인키로 서명합니다. 서명 방식은 `RS256`, JWT 헤더의 `kid`에는 서명한 키의 ID를 넣습니다.
+   3. 서버에서 `http://sso.localhost:9000/sso/assertion`으로 `assertion=<JWT>`를 form 형식(`application/x-www-form-urlencoded`)으로 POST합니다.
+   4. 응답 `{"entry_url": "..."}`의 주소로 사용자를 리다이렉트합니다. 이 주소는 한 번만, 60초 안에만 쓸 수 있으므로 바로 보냅니다(이 예제는 시연을 위해 10분).
+
+   | JWT 항목 | 넣을 값 |
+   | :--- | :--- |
+   | `iss` | 발급자 이름 |
+   | `sub` | 사용자 ID. 사번처럼 바뀌지 않는 값 |
+   | `aud` | `http://sso.localhost:9000/sso/assertion` |
+   | `exp` | 만료 시각. 지금부터 60초 이내 (초 단위 Unix 시각) |
+   | `jti` | JWT마다 새로 만든 고유 값 (예: UUID) |
+   | `nonce` | 서명 요청 주소로 받은 `nonce` 그대로 |
+   | `name` | 사용자 이름 (선택) |
+
+   JWT가 거절되면 `400` 응답 `{"error": "invalid_grant", "error_description": "expired"}`의 `error_description`에서 이유를 확인합니다.
 
 ## 시작하기
 
