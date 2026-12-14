@@ -613,7 +613,8 @@ function checks(id) {
       const before = cookieValue(setCookie(form, 'JSESSIONID'), 'JSESSIONID');
       const after = cookieValue(setCookie(post, 'JSESSIONID'), 'JSESSIONID');
       info('사번·비밀번호와 CSRF 토큰을 보냅니다.', { side: 'req', method: 'POST', param: ['username', 'password', '_csrf'] });
-      if (before && after) ok(before !== after, '로그인하면 세션 ID가 새 값으로 바뀝니다. (세션 고정 방지)', { side: 'res', h: 'Set-Cookie', has: 'JSESSIONID' });
+      if (before) info('로그인 화면을 열 때 CSRF 토큰을 보관하려고 세션이 먼저 생깁니다.', { side: 'res', method: 'GET', url: '/login', h: 'Set-Cookie', has: 'JSESSIONID' });
+      if (before && after) ok(before !== after, '로그인하면 그 세션 ID를 새 값으로 바꿉니다. (세션 고정 방지)', { side: 'res', method: 'POST', h: 'Set-Cookie', has: 'JSESSIONID' });
       break;
     }
     case 'start': {
