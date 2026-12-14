@@ -42,4 +42,11 @@ public class MemberStore {
 		}
 	}
 
+	/**
+	 * 동의를 철회하면 회원 정보를 지운다. 다음에 들어오면 처음 온 직원처럼 동의를 다시 받는다.
+	 */
+	public void deleteBySsoSubject(String ssoSubject) {
+		jdbc.sql("DELETE FROM member WHERE sso_subject = ?").param(ssoSubject).update();
+	}
+
 }

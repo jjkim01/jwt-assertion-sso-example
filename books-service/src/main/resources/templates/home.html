@@ -6,6 +6,8 @@
 <style>
 body { font-family: system-ui, sans-serif; max-width: 640px; margin: 48px auto; padding: 0 16px; color: #1f2328; }
 li { padding: 6px 0; }
+.withdraw { margin-top: 40px; padding-top: 16px; border-top: 1px solid #d0d7de; color: #57606a; font-size: 14px; }
+.withdraw button { padding: 8px 14px; border: 1px solid #d0d7de; border-radius: 6px; background: #f6f8fa; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -15,5 +17,9 @@ li { padding: 6px 0; }
 <ul>
 	<li th:each="book : ${books}" th:text="${book}">운수 좋은 날</li>
 </ul>
+<form class="withdraw" method="post" th:action="@{/withdraw}">
+	<p>동의를 철회하면 이 서비스의 회원 정보를 지웁니다. 다시 들어오면 약관 동의를 새로 받습니다.</p>
+	<button type="submit">동의 철회</button>
+</form>
 </body>
 </html>

@@ -91,6 +91,17 @@ class ConsentFlowTest {
 	}
 
 	@Test
+	void asksForConsentAgainAfterTheEmployeeWithdraws() throws Exception {
+		String subject = newSubject();
+		mvc.perform(post("/consent").param("terms", "true").with(employee(subject)).with(csrf()));
+
+		mvc.perform(post("/withdraw").with(employee(subject)).with(csrf())).andExpect(redirectedUrl("/"));
+
+		assertTrue(members.findBySsoSubject(subject).isEmpty());
+		mvc.perform(get("/").with(employee(subject))).andExpect(redirectedUrl("/consent"));
+	}
+
+	@Test
 	void recordsTheOptionalMarketingConsent() throws Exception {
 		String subject = newSubject();
 

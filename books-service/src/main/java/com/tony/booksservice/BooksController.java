@@ -75,4 +75,13 @@ class BooksController {
 		return "redirect:/";
 	}
 
+	/**
+	 * 개인정보 처리 동의를 철회한다. 회원 정보만 지우고 로그인은 그대로 두므로, 첫 화면으로 가면 동의 화면이 다시 나온다.
+	 */
+	@PostMapping("/withdraw")
+	String withdraw(@AuthenticationPrincipal OidcUser user) {
+		members.deleteBySsoSubject(user.getSubject());
+		return "redirect:/";
+	}
+
 }
