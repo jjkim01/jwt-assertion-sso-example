@@ -47,6 +47,8 @@ class AttackE2eTest {
 		DemoClient.Reply attack = demo.attack(run, "login-csrf");
 
 		assertThat(attack.body().path("result").path("status").asInt()).isEqualTo(403);
+		String body = attack.body().path("result").path("responseBody").asString();
+		assertThat(DemoClient.json(body).path("code").asString()).isEqualTo("nonce_mismatch");
 	}
 
 	@Test

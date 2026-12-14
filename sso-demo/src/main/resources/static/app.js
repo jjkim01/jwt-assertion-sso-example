@@ -49,7 +49,7 @@ const STEPS = [
     why: 'JWT가 브라우저를 거치면 주소, 방문 기록, 확장 프로그램에 남아 가로채일 수 있습니다. 서버끼리 보내 브라우저에는 보이지 않게 합니다.' },
   { id: 'toEntry', title: '진입 주소로 보냄', route: '{portal} → 브라우저', part: 'response',
     key: '브라우저는 토큰이 아니라 1회용 진입 주소만 받습니다.',
-    why: '진입 주소는 60초 안에 한 번만 쓸 수 있어, 새어 나가도 다시 쓸 수 없습니다.' },
+    why: '진입 주소는 한 번만 쓸 수 있고 쓸 수 있는 시간도 짧아, 새어 나가도 다른 사람이 쓰기 어렵습니다. 실제 서비스는 60초 정도로 짧게 두지만, 이 시연은 단계마다 설명을 읽을 수 있게 10분으로 늘려 두었습니다.' },
   { id: 'enter', title: '진입 주소 열기', route: '브라우저 → books-sso',
     key: '진입 주소를 연 브라우저가 처음 시작한 그 브라우저인지 확인합니다.',
     why: '남이 받은 진입 주소를 이 브라우저가 열면 남의 계정으로 로그인될 수 있습니다(로그인 CSRF). 쿠키의 nonce가 JWT에 담겨 온 nonce와 맞아야 통과합니다.' },
@@ -153,7 +153,7 @@ const GLOSSARY = {
   'JWT': '서명된 JSON 토큰. 내용(클레임)은 누구나 읽을 수 있지만, 서명 덕분에 한 글자라도 고치면 검증에서 걸린다.',
   'JWT Assertion': '"이 사람은 우리 사용자 E1024입니다"처럼 신원을 보증하는 JWT. 이 예제에서는 회사 포털이 서명해 books-sso에 보낸다.',
   'nonce': '한 번만 쓰는 무작위 값. 앞뒤 요청이 같은 흐름에 속하는지 맞춰 볼 때 쓴다.',
-  'SSO_NONCE': 'books-sso가 2단계에서 브라우저에 심는 nonce 쿠키. 5분 동안, 진입 주소(/sso/enter)를 열 때만 실린다.',
+  'SSO_NONCE': 'books-sso가 2단계에서 브라우저에 심는 nonce 쿠키. 진입 주소(/sso/enter)를 열 때만 실린다. 실제로는 몇 분이면 충분하지만 이 시연은 15분 동안 남긴다.',
   'iss': '발급자(issuer). JWT를 만든 쪽을 가리키는 이름이다. 접속 주소가 아니라 식별용 이름이라 실제 포털 주소(company-a.localhost:8081)와 달라도 된다.',
   'aud': '받을 곳(audience). 이 JWT를 받아야 하는 서비스. 다른 서비스로 가면 거절한다.',
   'exp': '만료 시각(expiration). 이 시각이 지나면 JWT를 받지 않는다.',
@@ -162,7 +162,7 @@ const GLOSSARY = {
   '공개키': '서명을 확인하는 데 쓰는 키. 서명은 짝이 되는 비밀키를 가진 쪽만 만들 수 있다.',
   'JWKS': '공개키 목록을 담은 JSON(JSON Web Key Set). books-sso는 회사마다 이 목록에서 공개키를 받아 서명을 확인한다.',
   '진입 주소': 'books-sso가 JWT를 확인한 뒤 돌려주는 1회용 주소. JWT 대신 이 주소만 브라우저로 간다.',
-  'ticket': '진입 주소에 붙는 무작위 값. 60초 동안 한 번만 쓸 수 있다.',
+  'ticket': '진입 주소에 붙는 무작위 값. 정해진 시간 안에 한 번만 쓸 수 있다(실제로는 60초 정도, 이 시연은 10분).',
   'OIDC': 'OpenID Connect. OAuth 2.0 위에 "누가 로그인했는가"를 알려 주는 ID 토큰을 더한 표준 로그인 방식.',
   '인가 코드': '토큰으로 바꿀 수 있는 1회용 코드. 브라우저를 거쳐 전달되므로, 코드만으로는 토큰을 받을 수 없게 PKCE를 함께 쓴다.',
   'state': '로그인을 요청할 때 만들어 세션에 두고, 돌아온 응답에 같은 값이 있는지 보는 값. 남이 만든 응답을 끼워 넣는 것을 막는다.',
@@ -676,7 +676,7 @@ function checks(id) {
       const loc = locOf(ex) || '';
       if (ex.status === 302) {
         ok(!loc.includes('eyJ'), 'JWT는 주소창에도, 브라우저 기록에도 남지 않습니다.', { h: 'Location' });
-        ok(loc.includes('/sso/enter?ticket='), '주소에는 ticket 하나만 붙습니다. 60초 안에 한 번만 쓸 수 있습니다.', { h: 'Location', param: 'ticket' });
+        ok(loc.includes('/sso/enter?ticket='), '주소에는 ticket 하나만 붙습니다. 10분 안에 한 번만 쓸 수 있습니다 (학습용으로 늘린 시간, 실제로는 60초 정도).', { h: 'Location', param: 'ticket' });
       }
       break;
     }
@@ -750,15 +750,39 @@ const markList = (items) => items.flatMap((c) => (c.n ? c.at.map((ref) => ({ n: 
 /* ---------- 공격 ---------- */
 function verdict(def, view) {
   const r = view.result;
+  const body = parseJson(r.responseBody);
+  let ok, where;
   if (def.expect) {
-    let reason = null;
-    try { reason = JSON.parse(r.responseBody).error_description; } catch { /* 본문이 JSON이 아님 */ }
-    if (r.status === 400 && reason === def.expect) return `<div class="banner ok">막혔습니다: <b>${esc(CHECK_NAMES[reason] || reason)}</b>에서 거절했습니다 (400 invalid_grant, error_description=${esc(reason)}).</div>`;
-    if (r.status === 400) return `<div class="banner ok">막혔습니다: ${esc(CHECK_NAMES[reason] || reason)} (예상한 ${esc(CHECK_NAMES[def.expect])}보다 먼저 걸렸습니다).</div>`;
-    return `<div class="banner bad">거절되지 않았습니다 (HTTP ${r.status}).</div>`;
+    // books-sso는 JWT 검증 실패를 OAuth 2.0 오류 형식(RFC 6749 5.2)으로 돌려준다
+    const reason = body?.error_description;
+    ok = r.status === 400 && reason != null;
+    where = reason === def.expect ? `<b>${esc(CHECK_NAMES[reason] || reason)}</b>에서 거절했습니다.`
+      : `${esc(CHECK_NAMES[reason] || reason)}에서 거절했습니다. 예상한 ${esc(CHECK_NAMES[def.expect])}보다 먼저 걸렸습니다.`;
+  } else {
+    // 브라우저가 여는 주소의 거절은 Problem Details 형식(RFC 9457)이다
+    ok = r.status === def.status;
+    where = `<b>${esc(def.check)}</b>에서 거절했습니다.`;
   }
-  if (r.status === def.status) return `<div class="banner ok">막혔습니다: <b>${esc(def.check)}</b>에서 거절했습니다 (HTTP ${r.status}: ${esc(r.responseBody)}).</div>`;
-  return `<div class="banner bad">예상과 다른 응답입니다 (HTTP ${r.status}).</div>`;
+  if (!ok) return `<div class="banner bad"><b>공격이 막히지 않았습니다.</b> 예상과 다른 응답입니다 (HTTP ${r.status}).</div>`;
+  return `<div class="banner blocked"><div class="blocked-head"><span class="blocked-tag">거절됨 · 공격 실패</span>${where}</div>${responseText(r)}</div>`;
+}
+
+/* 서버가 돌려준 응답을 상태 줄, 형식, 본문(JSON은 들여쓰기) 그대로 보여 준다 */
+function responseText(ex) {
+  const type = resHeaders(ex, 'Content-Type')[0] || '';
+  const json = parseJson(ex.responseBody);
+  const body = json ? JSON.stringify(json, null, 2) : (ex.responseBody || '');
+  return `<pre class="resp-text mono">HTTP/1.1 ${ex.status} ${REASONS[ex.status] || ''}\n${type ? `Content-Type: ${esc(type)}\n` : ''}\n${esc(body)}</pre>`;
+}
+
+function parseJson(text) {
+  try { return JSON.parse(text); } catch { return null; }
+}
+
+/* 거절 응답에서 사람이 읽을 문구. Problem Details는 detail, OAuth 오류는 error_description에 있다 */
+function refusalText(text) {
+  const json = parseJson(text);
+  return json ? (json.detail || json.error_description || json.error || text) : text;
 }
 
 /* 공격 JWT가 포털이 보낸 JWT와 어디가 다른지. jti와 시각은 매번 새로 넣으므로 만료 공격이 아니면 빼고 본다 */
@@ -868,7 +892,7 @@ function sceneView(id) {
     return { url: page?.url, html: page?.responseBody, mark: before ? scene.markArmed : null, armed: before };
   }
   if (!last) return {};
-  if (last.status >= 400) return { url: last.url, text: last.responseBody, failed: true };
+  if (last.status >= 400) return { url: last.url, text: refusalText(last.responseBody), failed: true };
   if (isHtml(last)) return { url: last.url, html: last.responseBody, mark: scene.mark };
   const loc = locOf(last);
   return { url: last.url, redirect: loc ? new URL(loc, last.url).href : null };
@@ -1011,9 +1035,13 @@ function pointHtml(text) {
 }
 
 /* ---------- 거절 이유와 남은 시간 ---------- */
-/* 진입 주소(ticket)는 60초, SSO_NONCE 쿠키는 5분 동안 유효하다. 시연은 단계마다 멈추므로 실제 브라우저와 달리 이 시간이 지날 수 있다 */
-const TICKET_SEC = 60;
-const NONCE_SEC = 300;
+/*
+ * 진입 주소(ticket)와 SSO_NONCE 쿠키의 유효 시간. books-sso의 books-sso.entry 설정과 같아야 한다.
+ * 실제 브라우저는 1초도 안 걸려 지나가므로 실제 서비스는 60초, 5분처럼 짧게 두지만, 시연은 단계마다 멈춰 설명을 읽으므로 길게 둔다
+ */
+const TICKET_SEC = 600;
+const NONCE_SEC = 900;
+const mmss = (sec) => `${Math.floor(sec / 60)}분 ${String(sec % 60).padStart(2, '0')}초`;
 const timeOf = (ex) => (ex?.receivedAt ? new Date(ex.receivedAt).getTime() : null);
 const ticketIssuedAt = () => timeOf(S.data.assertion?.exchanges.find((e) => e.url.endsWith('/sso/assertion')));
 
@@ -1030,18 +1058,18 @@ function failureItems(id) {
   const secs = (from) => (from && at ? Math.round((at - from) / 1000) : null);
   const out = [];
   const add = (text, refs = []) => out.push({ cls: out.length ? 'info' : 'fail', text, at: refs });
-  add(`서버 응답: ${ex.status} "${short((ex.responseBody || '').trim(), 60)}"`, [{ side: 'res', status: true }, { side: 'res', body: true }]);
+  add(`서버 응답: ${ex.status} "${short((refusalText(ex.responseBody) || '').trim(), 60)}"`, [{ side: 'res', status: true }, { side: 'res', body: true }]);
   if (id === 'enter' && ex.status === 400) {
     const s = secs(ticketIssuedAt());
     if (s != null && s > TICKET_SEC) {
-      add(`진입 주소는 발급 후 ${TICKET_SEC}초 안에만 열 수 있습니다. 이번에는 ${s}초 뒤에 열어 만료됐습니다.`);
+      add(`진입 주소는 발급 후 ${TICKET_SEC / 60}분 안에만 열 수 있습니다. 이번에는 ${mmss(s)} 뒤에 열어 만료됐습니다.`);
       add('실제 브라우저는 포털 응답을 받자마자 열어 1초도 걸리지 않습니다. 시연에서 단계 사이에 머문 시간 때문에 생긴 일입니다.');
     } else {
       add('이미 한 번 쓴 진입 주소입니다. 진입 주소는 한 번만 쓸 수 있습니다.');
     }
   } else if (id === 'enter' && ex.status === 403) {
     const s = secs(timeOf(S.data.start?.exchanges[0]));
-    if (s != null && s > NONCE_SEC) add(`SSO_NONCE 쿠키는 5분 동안만 남습니다. 2단계에서 받고 ${Math.floor(s / 60)}분 ${s % 60}초가 지나 쿠키가 사라졌습니다.`);
+    if (s != null && s > NONCE_SEC) add(`SSO_NONCE 쿠키는 ${NONCE_SEC / 60}분 동안만 남습니다. 2단계에서 받고 ${mmss(s)}가 지나 쿠키가 사라졌습니다.`);
     else add('이 브라우저의 SSO_NONCE 쿠키가 JWT에 담긴 nonce와 다릅니다.', [{ side: 'req', h: 'Cookie' }]);
   } else {
     add('응답 본문에 서버가 밝힌 거절 이유가 있습니다.');
@@ -1066,7 +1094,7 @@ function startTimer() {
     const left = TICKET_SEC - Math.floor((Date.now() - ticketIssuedAt()) / 1000);
     el.classList.toggle('over', left <= 0);
     el.textContent = left > 0
-      ? `진입 주소 남은 시간 ${left}초 · ${TICKET_SEC}초 안에 6단계(진입 주소 열기)까지 가야 합니다.`
+      ? `진입 주소 남은 시간 ${mmss(left)} · 6단계(진입 주소 열기)까지 가야 합니다. 실제 서비스는 60초 정도로 짧게 두어 새어 나간 주소가 쓰일 틈을 줄이고, 이 시연은 설명을 읽을 수 있게 ${TICKET_SEC / 60}분으로 늘려 두었습니다.`
       : '진입 주소가 만료됐습니다. 이대로 6단계로 가면 거절되는 것을 볼 수 있습니다.';
     if (left <= 0) clearInterval(timerId);
   };

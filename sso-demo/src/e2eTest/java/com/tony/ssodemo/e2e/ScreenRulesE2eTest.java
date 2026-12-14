@@ -9,6 +9,7 @@ import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import tools.jackson.databind.JsonNode;
 
@@ -58,9 +59,10 @@ class ScreenRulesE2eTest {
 	}
 
 	/**
-	 * 진입 주소가 실제로 만료되기를 기다리므로 1분 남짓 걸린다.
+	 * 진입 주소가 실제로 만료되기를 기다리므로 화면에 적힌 시간(시연용 10분)만큼 걸린다. -Pe2e.slow=true일 때만 돌린다.
 	 */
 	@Test
+	@EnabledIfSystemProperty(named = "e2e.slow", matches = "true")
 	void theEntryAddressExpiresWhenTheScreenSaysItDoes() throws InterruptedException {
 		long lifetime = constant("TICKET_SEC");
 		DemoClient.Run run = demo.start("company-a", "E1024");
