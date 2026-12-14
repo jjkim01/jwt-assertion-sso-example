@@ -9,6 +9,7 @@ import com.tony.bookssso.support.TestCompanies.Assertion;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.core.context.SecurityContext;
@@ -32,7 +33,9 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -72,7 +75,9 @@ class EntryFlowTest extends IntegrationTest {
 	void startRejectsAnUnregisteredCompany() throws Exception {
 		mvc.perform(get("/sso/start").param("company", "unknown"))
 				.andExpect(status().isNotFound())
-				.andExpect(content().string("등록되지 않은 회사입니다"));
+				.andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+				.andExpect(jsonPath("$.detail").value("등록되지 않은 회사입니다"))
+				.andExpect(jsonPath("$.code").value("unknown_company"));
 	}
 
 	@Test
@@ -98,7 +103,9 @@ class EntryFlowTest extends IntegrationTest {
 
 		mvc.perform(get(entryUrl).cookie(new Cookie("SSO_NONCE", assertion.nonce())))
 				.andExpect(status().isBadRequest())
-				.andExpect(content().string("만료되었거나 이미 쓴 진입 주소입니다"));
+				.andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+				.andExpect(jsonPath("$.detail").value("만료되었거나 이미 쓴 진입 주소입니다"))
+				.andExpect(jsonPath("$.code").value("invalid_ticket"));
 	}
 
 	@Test
@@ -108,7 +115,9 @@ class EntryFlowTest extends IntegrationTest {
 
 		MvcResult result = mvc.perform(get(attackersEntryUrl).cookie(new Cookie("SSO_NONCE", "victims-own-nonce")))
 				.andExpect(status().isForbidden())
-				.andExpect(content().string("이 브라우저에서 시작한 로그인이 아닙니다"))
+				.andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+				.andExpect(jsonPath("$.detail").value("이 브라우저에서 시작한 로그인이 아닙니다"))
+				.andExpect(jsonPath("$.code").value("nonce_mismatch"))
 				// 거절해도 쿠키를 지워 같은 nonce로 다시 시도하지 못하게 한다
 				.andExpect(header().string("Set-Cookie", containsString("SSO_NONCE=;")))
 				.andReturn();
