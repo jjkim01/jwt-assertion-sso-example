@@ -88,7 +88,7 @@ const ATTACKS = {
   },
 };
 
-const S = { portals: null, portalError: null, run: null, data: {}, failed: null, cur: -1, state: 'idle', next: null, busy: false, error: null, attacks: {}, tab: null, practiceOpen: false };
+const S = { portals: null, portalError: null, run: null, data: {}, failed: null, cur: -1, reached: -1, state: 'idle', next: null, busy: false, error: null, attacks: {}, tab: null, practiceOpen: false };
 
 /* ---------- 도우미 ---------- */
 const $ = (sel) => document.querySelector(sel);
@@ -168,7 +168,13 @@ function pendingStep() {
 }
 
 function save() {
-  if (S.run) { sessionStorage.setItem('demoRun', S.run.id); sessionStorage.setItem('demoCur', String(S.cur)); }
+  // 한 요청이 여러 단계를 함께 채우므로(3·4·5, 9·10·11), 기록이 있는지가 아니라 실제로 지나온 단계까지를 완료로 본다
+  S.reached = Math.max(S.reached, S.cur);
+  if (S.run) {
+    sessionStorage.setItem('demoRun', S.run.id);
+    sessionStorage.setItem('demoCur', String(S.cur));
+    sessionStorage.setItem('demoReached', String(S.reached));
+  }
 }
 
 /* ---------- 동작 ---------- */
@@ -191,7 +197,7 @@ async function begin(portal, employee) {
 }
 
 function reset() {
-  S.run = null; S.data = {}; S.failed = null; S.cur = -1; S.state = 'idle'; S.next = null; S.error = null; S.attacks = {}; S.practiceOpen = false;
+  S.run = null; S.data = {}; S.failed = null; S.cur = -1; S.reached = -1; S.state = 'idle'; S.next = null; S.error = null; S.attacks = {}; S.practiceOpen = false;
 }
 
 function adopt(view) {
@@ -230,7 +236,7 @@ function back() {
 }
 
 function go(i) {
-  if (S.busy || !S.data[STEPS[i].id]) return;
+  if (S.busy || !S.data[STEPS[i].id] || i > S.reached) return;
   S.cur = i; save(); render(true);
 }
 
@@ -273,11 +279,11 @@ function renderSide() {
     const d = S.data[s.id];
     let cls = 'todo';
     if (S.failed === s.id) cls = 'failed';
-    else if (d) cls = 'done';
+    else if (d && i <= S.reached) cls = 'done';
     else if (s.id === 'consent' && S.state === 'finished') cls = 'skipped';
     if (i === S.cur) cls += ' current';
     const label = s.id === 'consent' && S.state === 'finished' && !d ? '이미 동의해 건너뜀' : routeText(s);
-    const clickable = !!d;
+    const clickable = !!d && i <= S.reached;
     html += `<li><button type="button" class="step-item ${cls}" data-i="${i}" ${clickable ? '' : 'disabled'} ${i === S.cur ? 'aria-current="step"' : ''}>
       <span class="num">${cls.includes('failed') ? '✕' : i + 1}</span>
       <span><span class="t">${esc(s.title)}${s.s2s ? '<span class="tag-s2s">서버 간</span>' : ''}</span><span class="w">${esc(label)}</span></span></button></li>`;
@@ -848,6 +854,7 @@ function restart() {
   reset();
   sessionStorage.removeItem('demoRun');
   sessionStorage.removeItem('demoCur');
+  sessionStorage.removeItem('demoReached');
   render(true);
   loadPortals();
 }
@@ -868,6 +875,7 @@ $('#restart').addEventListener('click', restart);
       adopt(await api('GET', `/api/runs/${id}`));
       const cur = Number(sessionStorage.getItem('demoCur'));
       S.cur = S.data[STEPS[cur]?.id] ? cur : 0;
+      S.reached = Math.max(S.cur, Number(sessionStorage.getItem('demoReached')) || 0);
     } catch {
       reset();
       sessionStorage.removeItem('demoRun');
