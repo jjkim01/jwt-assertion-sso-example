@@ -48,7 +48,19 @@ class PortalController {
 		model.addAttribute("company", properties);
 		model.addAttribute("employee", user == null ? null : properties.findEmployee(user.getUsername()).orElse(null));
 		model.addAttribute("booksUrl", properties.booksSso().startUrl() + "?company=" + properties.code());
+		// 바로가기 버튼 아래에 이동할 곳을 밝혀, 포털 밖의 서비스로 나간다는 것을 사용자가 알 수 있게 한다
+		model.addAttribute("booksHost", properties.booksSso().publicUrl().getAuthority());
 		return "index";
+	}
+
+	/**
+	 * 포털 디자인에 맞춘 로그인 화면. 제출은 Spring Security의 폼 로그인이 받는다.
+	 */
+	@GetMapping("/login")
+	String login(Model model) {
+		model.addAttribute("company", properties);
+		model.addAttribute("employee", null);
+		return "login";
 	}
 
 	/**

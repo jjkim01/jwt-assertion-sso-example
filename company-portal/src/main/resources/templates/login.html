@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title th:text="|로그인 · ${company.displayName}|">로그인</title>
+<style th:replace="~{fragments :: style}"></style>
+</head>
+<body th:class="${company.code}">
+<header th:replace="~{fragments :: gnb}"></header>
+<main>
+	<div class="card" style="max-width: 420px; margin: 32px auto;">
+		<p class="hello">로그인</p>
+		<p class="sub">사번과 비밀번호를 입력해 주세요.</p>
+		<div class="error" th:if="${param.error}">사번 또는 비밀번호가 올바르지 않습니다.</div>
+		<form method="post" th:action="@{/login}">
+			<label for="username">사번</label>
+			<input id="username" name="username" type="text" autocomplete="username" autofocus>
+			<label for="password">비밀번호</label>
+			<input id="password" name="password" type="password" autocomplete="current-password">
+			<p style="margin: 20px 0 0;"><button class="primary" type="submit">로그인</button></p>
+		</form>
+		<p class="foot">테스트 계정은 포털 첫 화면에 있습니다.</p>
+	</div>
+</main>
+</body>
+</html>

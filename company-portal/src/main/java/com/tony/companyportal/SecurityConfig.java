@@ -21,7 +21,7 @@ class SecurityConfig {
 		http.authorizeHttpRequests(authorize -> authorize
 						.requestMatchers("/", "/.well-known/jwks.json", "/error").permitAll()
 						.anyRequest().authenticated())
-				.formLogin(login -> login.defaultSuccessUrl("/"))
+				.formLogin(login -> login.loginPage("/login").permitAll().defaultSuccessUrl("/"))
 				.logout(logout -> logout.logoutSuccessUrl("/"));
 		return http.build();
 	}

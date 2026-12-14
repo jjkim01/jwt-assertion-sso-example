@@ -2,33 +2,61 @@
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title th:text="${company.displayName}">복지 포털</title>
-<style>
-body { font-family: system-ui, sans-serif; max-width: 640px; margin: 48px auto; padding: 0 16px; color: #1f2328; }
-table { border-collapse: collapse; }
-th, td { border: 1px solid #d0d7de; padding: 6px 12px; text-align: left; }
-a.button, button { display: inline-block; padding: 10px 16px; border: 0; border-radius: 6px; background: #1f6feb; color: #fff; text-decoration: none; font-size: 15px; cursor: pointer; }
-form.logout button { background: #6e7781; }
-</style>
+<style th:replace="~{fragments :: style}"></style>
 </head>
-<body>
-<h1 th:text="${company.displayName}">복지 포털</h1>
+<body th:class="${company.code}">
+<header th:replace="~{fragments :: gnb}"></header>
+<main>
+	<div th:if="${employee == null}">
+		<div class="card" style="max-width: 560px; margin: 24px auto;">
+			<p class="hello">임직원 전용 복지 포털입니다</p>
+			<p class="sub">사번으로 로그인하면 복지 포인트와 제휴 서비스를 이용할 수 있습니다.</p>
+			<a class="primary" href="/login">로그인</a>
+			<p class="section-title">테스트 계정</p>
+			<table>
+				<tr><th>사번</th><th>비밀번호</th><th>이름</th></tr>
+				<tr th:each="e : ${company.employees}">
+					<td th:text="${e.id}">E1024</td><td th:text="${e.password}">password</td><td th:text="${e.name}">홍길동</td>
+				</tr>
+			</table>
+		</div>
+	</div>
 
-<div th:if="${employee == null}">
-	<p>테스트 직원으로 로그인해 주세요.</p>
-	<table>
-		<tr><th>직원 ID</th><th>비밀번호</th><th>이름</th></tr>
-		<tr th:each="e : ${company.employees}">
-			<td th:text="${e.id}">E1024</td><td th:text="${e.password}">password</td><td th:text="${e.name}">홍길동</td>
-		</tr>
-	</table>
-	<p><a class="button" href="/login">로그인</a></p>
-</div>
+	<div th:if="${employee != null}">
+		<p class="hello"><span th:text="${employee.name}">홍길동</span>님, 안녕하세요.</p>
+		<p class="sub">사번 <span th:text="${employee.id}">E1024</span> · 제휴 서비스는 별도 가입 없이 포털 계정으로 바로 이용할 수 있습니다.</p>
 
-<div th:if="${employee != null}">
-	<p><strong th:text="${employee.name}">홍길동</strong>님(<span th:text="${employee.id}">E1024</span>), 안녕하세요.</p>
-	<p><a class="button" th:href="${booksUrl}">전자책 바로가기</a></p>
-	<form class="logout" method="post" th:action="@{/logout}"><button type="submit">로그아웃</button></form>
-</div>
+		<p class="section-title">추천 제휴 서비스</p>
+		<div class="featured">
+			<div class="icon" aria-hidden="true">
+				<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="color: var(--brand)"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/><path d="M8 7h7M8 11h7"/></svg>
+			</div>
+			<div class="text">
+				<span class="badge">임직원 무료</span>
+				<h2>전자책 서비스</h2>
+				<p>소설, 자기계발, 업무 도서를 무제한으로 읽을 수 있습니다. 회사 계정으로 바로 로그인됩니다.</p>
+			</div>
+			<div class="go">
+				<a class="go-btn" th:href="${booksUrl}">전자책 바로가기 →</a>
+				<span class="go-to">외부 서비스로 이동 · <code th:text="${booksHost}">sso.localhost:9000</code></span>
+			</div>
+		</div>
+
+		<p class="section-title">다른 제휴 서비스</p>
+		<div class="grid">
+			<div class="tile"><b>건강검진 예약</b>제휴 병원 검진 일정 예약<br><small>준비 중</small></div>
+			<div class="tile"><b>휴양소 예약</b>전국 제휴 숙소 할인<br><small>준비 중</small></div>
+			<div class="tile"><b>어학 강의</b>온라인 강의 수강 지원<br><small>준비 중</small></div>
+		</div>
+
+		<p class="section-title">공지사항</p>
+		<div class="notice"><ul>
+			<li><span>전자책 서비스 제휴 오픈 안내</span><time>12.01</time></li>
+			<li><span>연말 복지 포인트 사용 기한 안내</span><time>11.20</time></li>
+		</ul></div>
+	</div>
+</main>
 </body>
 </html>

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+<!--
+  화면 공통 스타일. 외부 CSS 파일을 쓰지 않고 페이지마다 인라인으로 넣는다.
+  시연 서비스가 받은 HTML만 따로 그려 보여 주므로, 바깥 파일을 가리키면 그 화면에서 스타일이 빠진다.
+-->
+<style th:fragment="style">
+:root { --ink: #1f2328; --muted: #59636e; --line: #dde3ea; --bg: #f4f6f9; --card: #fff; }
+.company-a { --brand: #1d4ed8; --brand-soft: #e8efff; --brand-ink: #173ea8; }
+.company-b { --brand: #0f766e; --brand-soft: #e3f4f1; --brand-ink: #0b5c56; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; color: var(--ink); background: var(--bg); line-height: 1.5; }
+a { color: inherit; }
+.gnb { background: var(--card); border-bottom: 1px solid var(--line); }
+.gnb-inner { max-width: 1040px; margin: 0 auto; padding: 0 24px; height: 60px; display: flex; align-items: center; gap: 28px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 17px; text-decoration: none; white-space: nowrap; }
+.brand .logo { width: 30px; height: 30px; border-radius: 8px; background: var(--brand); color: #fff; display: grid; place-items: center; font-size: 15px; }
+.menu { display: flex; gap: 22px; font-size: 14px; color: var(--muted); }
+.menu span:first-child { color: var(--ink); font-weight: 700; }
+.who { margin-left: auto; display: flex; align-items: center; gap: 12px; font-size: 14px; white-space: nowrap; }
+.who form { margin: 0; }
+.ghost { border: 1px solid var(--line); background: var(--card); color: var(--muted); border-radius: 6px; padding: 5px 12px; font-size: 13px; cursor: pointer; }
+main { max-width: 1040px; margin: 0 auto; padding: 28px 24px 60px; }
+.hello { font-size: 22px; font-weight: 800; margin: 0 0 4px; }
+.sub { color: var(--muted); margin: 0 0 22px; font-size: 14px; }
+.section-title { font-size: 15px; font-weight: 800; margin: 26px 0 12px; }
+.featured { display: flex; align-items: center; gap: 24px; background: var(--card); border: 2px solid var(--brand); border-radius: 14px; padding: 22px 24px; }
+.featured .icon { flex: none; width: 64px; height: 64px; border-radius: 14px; background: var(--brand-soft); display: grid; place-items: center; }
+.featured .text { flex: 1; min-width: 0; }
+.featured h2 { margin: 0 0 2px; font-size: 19px; }
+.featured p { margin: 0; color: var(--muted); font-size: 14px; }
+.badge { display: inline-block; font-size: 12px; font-weight: 700; color: var(--brand-ink); background: var(--brand-soft); border-radius: 999px; padding: 1px 9px; margin-bottom: 6px; }
+.go { flex: none; text-align: right; }
+.go-btn { display: inline-block; background: var(--brand); color: #fff; text-decoration: none; font-weight: 800; font-size: 17px; padding: 14px 26px; border-radius: 10px; box-shadow: 0 4px 14px rgba(0, 0, 0, .15); }
+.go-btn:hover { filter: brightness(1.08); }
+.go-to { display: block; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.go-to code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); background: #eef1f5; border-radius: 4px; padding: 1px 6px; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.tile { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; color: var(--muted); font-size: 14px; }
+.tile b { display: block; color: var(--ink); margin-bottom: 2px; }
+.tile small { display: inline-block; margin-top: 8px; font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; }
+.notice { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 4px 16px; font-size: 14px; }
+.notice li { padding: 10px 0; border-bottom: 1px solid var(--line); list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+.notice li:last-child { border-bottom: 0; }
+.notice ul { margin: 0; padding: 0; }
+.notice time { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 28px; }
+.primary { display: inline-block; width: 100%; text-align: center; background: var(--brand); color: #fff; border: 0; border-radius: 8px; padding: 12px; font-size: 16px; font-weight: 700; text-decoration: none; cursor: pointer; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: left; }
+th { color: var(--muted); font-weight: 600; }
+td { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+label { display: block; font-size: 13px; font-weight: 700; margin: 14px 0 6px; }
+input[type=text], input[type=password] { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 11px 12px; font-size: 15px; }
+input:focus { outline: 2px solid var(--brand); border-color: var(--brand); }
+.error { background: #fdecec; color: #b42318; border-radius: 8px; padding: 10px 12px; font-size: 14px; margin-bottom: 4px; }
+.foot { text-align: center; color: var(--muted); font-size: 12px; margin-top: 18px; }
+@media (max-width: 720px) {
+  .menu { display: none; }
+  .featured { flex-direction: column; align-items: flex-start; }
+  .go { text-align: left; }
+  .grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<header class="gnb" th:fragment="gnb">
+	<div class="gnb-inner">
+		<a class="brand" href="/"><span class="logo" th:text="${#strings.substring(company.code, company.code.length() - 1).toUpperCase()}">A</span><span th:text="${company.displayName}">Company A 복지 포털</span></a>
+		<nav class="menu" aria-label="포털 메뉴"><span>홈</span><span>복지 포인트</span><span>제휴 서비스</span><span>공지사항</span></nav>
+		<div class="who" th:if="${employee != null}">
+			<span><b th:text="${employee.name}">홍길동</b>님</span>
+			<form method="post" th:action="@{/logout}"><button class="ghost" type="submit">로그아웃</button></form>
+		</div>
+	</div>
+</header>
+</body>
+</html>
