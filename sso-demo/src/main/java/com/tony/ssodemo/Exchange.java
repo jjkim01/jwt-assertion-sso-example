@@ -2,6 +2,7 @@ package com.tony.ssodemo;
 
 import java.net.URI;
 import java.net.http.HttpHeaders;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -9,9 +10,10 @@ import java.util.List;
  * 요청 하나와 그 응답. 화면에 그대로 보여 준다.
  *
  * @param actor 요청을 보낸 쪽(browser, company-a, books-service, attacker 등)
+ * @param receivedAt 응답을 받은 시각. 진입 주소(60초)나 SSO_NONCE 쿠키(5분)가 만료돼 거절됐는지 화면에서 가려낼 때 쓴다
  */
 record Exchange(String actor, String method, String url, List<Header> requestHeaders, String requestBody,
-		int status, List<Header> responseHeaders, String responseBody, List<Tokens.Decoded> tokens) {
+		int status, List<Header> responseHeaders, String responseBody, List<Tokens.Decoded> tokens, Instant receivedAt) {
 
 	/**
 	 * 흐름을 따라가는 데 필요한 응답 헤더만 보여 준다. 나머지(캐시, 보안 헤더 등)는 흐름과 상관없다.
@@ -28,7 +30,7 @@ record Exchange(String actor, String method, String url, List<Header> requestHea
 		}
 		String contentType = responseHeaders.firstValue("Content-Type").orElse("");
 		return new Exchange(actor, method, uri.toString(), List.copyOf(requestHeaders), requestBody, status,
-				shown, abbreviate(responseBody, contentType), Tokens.find(requestBody, responseBody));
+				shown, abbreviate(responseBody, contentType), Tokens.find(requestBody, responseBody), Instant.now());
 	}
 
 	/**

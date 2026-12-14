@@ -263,7 +263,7 @@ function renderSide() {
     const status = S.state === 'finished' ? '로그인 완료' : S.state === 'failed' ? '거절되어 멈춤' : `진행 중 · ${S.cur + 1} / ${STEPS.length}단계`;
     // 좁은 화면에서는 위 머리글이 스크롤로 사라지므로, 위에 붙는 단계 띠에도 직원 선택으로 가는 버튼을 둔다
     html += `<div class="who-run"><b>${esc(S.run.portal)} · ${esc(S.run.employee.id)} ${esc(S.run.employee.name)}</b><br>${status}
-      <button type="button" class="home-mini" data-home title="직원 선택 화면으로 돌아갑니다">직원 선택</button></div>`;
+      <button type="button" class="home-mini" data-home title="처음 화면(직원 선택)으로 돌아갑니다">처음부터</button></div>`;
   } else {
     html += '<div class="who-run"><b>직원을 고르면 시작합니다</b><br>아래 단계를 차례로 지나갑니다.</div>';
   }
@@ -657,12 +657,76 @@ function pointHtml(text) {
   return `${m[1] ? `<b class="term">${esc(m[1])}</b> ` : ''}${esc(m[2])}${m[3] ? ` <span class="tag">${esc(m[3])}</span>` : ''}`;
 }
 
+/* ---------- 거절 이유와 남은 시간 ---------- */
+/* 진입 주소(ticket)는 60초, SSO_NONCE 쿠키는 5분 동안 유효하다. 시연은 단계마다 멈추므로 실제 브라우저와 달리 이 시간이 지날 수 있다 */
+const TICKET_SEC = 60;
+const NONCE_SEC = 300;
+const timeOf = (ex) => (ex?.receivedAt ? new Date(ex.receivedAt).getTime() : null);
+const ticketIssuedAt = () => timeOf(S.data.assertion?.exchanges.find((e) => e.url.endsWith('/sso/assertion')));
+
+/* 단계에서 보여 줄 항목. 거절되어 멈춘 단계면 확인 항목 대신 거절 이유를 보여 준다 */
+function stepItems() {
+  const id = STEPS[S.cur].id;
+  return S.failed === id ? failureItems(id) : checks(id);
+}
+
+function failureItems(id) {
+  const d = S.data[id];
+  const ex = d.exchanges[d.exchanges.length - 1];
+  const at = timeOf(ex);
+  const secs = (from) => (from && at ? Math.round((at - from) / 1000) : null);
+  const out = [];
+  const add = (text, refs = []) => out.push({ cls: out.length ? 'info' : 'fail', text, at: refs });
+  add(`서버 응답: ${ex.status} "${short((ex.responseBody || '').trim(), 60)}"`, [{ side: 'res', status: true }, { side: 'res', body: true }]);
+  if (id === 'enter' && ex.status === 400) {
+    const s = secs(ticketIssuedAt());
+    if (s != null && s > TICKET_SEC) {
+      add(`진입 주소는 발급 후 ${TICKET_SEC}초 안에만 열 수 있습니다. 이번에는 ${s}초 뒤에 열어 만료됐습니다.`);
+      add('실제 브라우저는 포털 응답을 받자마자 열어 1초도 걸리지 않습니다. 시연에서 단계 사이에 머문 시간 때문에 생긴 일입니다.');
+    } else {
+      add('이미 한 번 쓴 진입 주소입니다. 진입 주소는 한 번만 쓸 수 있습니다.');
+    }
+  } else if (id === 'enter' && ex.status === 403) {
+    const s = secs(timeOf(S.data.start?.exchanges[0]));
+    if (s != null && s > NONCE_SEC) add(`SSO_NONCE 쿠키는 5분 동안만 남습니다. 2단계에서 받고 ${Math.floor(s / 60)}분 ${s % 60}초가 지나 쿠키가 사라졌습니다.`);
+    else add('이 브라우저의 SSO_NONCE 쿠키가 JWT에 담긴 nonce와 다릅니다.', [{ side: 'req', h: 'Cookie' }]);
+  } else {
+    add('응답 본문에 서버가 밝힌 거절 이유가 있습니다.');
+  }
+  let n = 0;
+  out.forEach((c) => { if (c.at.length) c.n = ++n; });
+  return out;
+}
+
+/* 진입 주소를 받은 뒤 열기 전까지(4, 5단계) 남은 시간을 보여 준다 */
+function timerHtml(step) {
+  if (!['assertion', 'toEntry'].includes(step.id) || S.data.enter || S.state !== 'continue' || !ticketIssuedAt()) return '';
+  return '<p class="timer" id="timer"></p>';
+}
+
+let timerId = null;
+function startTimer() {
+  clearInterval(timerId);
+  const el = $('#timer');
+  if (!el) return;
+  const tick = () => {
+    const left = TICKET_SEC - Math.floor((Date.now() - ticketIssuedAt()) / 1000);
+    el.classList.toggle('over', left <= 0);
+    el.textContent = left > 0
+      ? `진입 주소 남은 시간 ${left}초 · ${TICKET_SEC}초 안에 6단계(진입 주소 열기)까지 가야 합니다.`
+      : '진입 주소가 만료됐습니다. 이대로 6단계로 가면 거절되는 것을 볼 수 있습니다.';
+    if (left <= 0) clearInterval(timerId);
+  };
+  tick();
+  timerId = setInterval(tick, 1000);
+}
+
 function renderStep() {
   const step = STEPS[S.cur];
   const groupOf = (i) => { for (let k = i; k >= 0; k--) if (STEPS[k].group) return STEPS[k].group; return ''; };
   const finished = S.state === 'finished' && loadedAfter(S.cur) === -1;
   const failedHere = S.failed === step.id;
-  const items = checks(step.id);
+  const items = stepItems();
   // 정상 흐름에서는 늘 맞으므로 표시하지 않고, 실제 값이 예상과 다를 때만 알린다
   const pill = { bad: '<span class="pill bad" title="실제로 오간 값이 이 설명과 다릅니다">✕ 예상과 다름</span>' };
   const checkItems = items.map((c) => (c.n
@@ -676,11 +740,14 @@ function renderStep() {
       ${routeHtml(step)}
     </div>
     ${S.error ? `<div class="banner bad">${esc(S.error)}</div>` : ''}
-    ${failedHere ? '<div class="banner bad">흐름이 여기서 멈췄습니다. 서버가 요청을 거절했습니다. 위의 "처음부터"로 다시 시작할 수 있습니다.</div>' : ''}
+    ${failedHere ? `<div class="banner bad fail-box"><b>흐름이 여기서 멈췄습니다.</b> 서버가 요청을 거절했습니다. 거절 이유는 아래에 있습니다.
+      <div class="again"><button type="button" class="btn primary" data-again="same">같은 직원으로 다시 시작</button>
+      <button type="button" class="btn" data-again="other">처음부터</button></div></div>` : ''}
     ${finished ? `<div class="done-box"><h3>로그인 완료</h3><p>${esc(S.run.employee.name)}님이 books-service 첫 화면에 들어왔습니다. 브라우저에는 세션 쿠키만 있고, 토큰은 서버에만 있습니다.</p>
       <button type="button" class="btn primary" data-again="same">${S.data.consent ? '같은 직원으로 한 번 더 (약관 동의가 건너뛰어지는지 보기)' : '같은 직원으로 한 번 더'}</button>
       <button type="button" class="btn" data-again="other">다른 직원 고르기</button></div>` : ''}
     <p class="key">${esc(step.key)}</p>
+    ${timerHtml(step)}
     ${checkItems ? `<ol class="checks">${checkItems}</ol>` : ''}
     ${navHtml()}
     ${attacksHtml(step.id)}`;
@@ -702,10 +769,11 @@ function renderStep() {
     else restart();
   }));
   renderRef(items);
+  startTimer();
 }
 
 /* 참고 자료: 이 단계에서 실제로 오간 데이터. 가운데 "볼 곳"의 번호를 근거 위치에 붙이고, 나머지 줄은 흐리게 한다 */
-function renderRef(items = checks(STEPS[S.cur].id)) {
+function renderRef(items = stepItems()) {
   const step = STEPS[S.cur];
   const d = S.data[step.id];
   const mk = markList(items);
