@@ -62,7 +62,7 @@ const STEPS = [
     key: '사용자가 회사 포털에 로그인합니다.',
     why: '포털이 사용자를 알아야 JWT에 서명해 보증할 수 있습니다. 이 로그인 하나로 바깥 서비스까지 들어가는 것이 목표입니다.' },
   { id: 'start', group: '1부 · 회사가 사용자를 보증 (JWT Assertion)', title: '전자책 바로가기 클릭', route: '브라우저 → books-sso', user: true,
-    key: '"전자책 바로가기"는 books-sso 주소로 연결됩니다. books-sso는 1회용 nonce를 만들어 두 곳에 똑같이 넣습니다.',
+    key: 'books-sso는 1회용 nonce를 만들어 포털로 가는 주소와 브라우저 쿠키, 두 곳에 똑같이 넣습니다.',
     why: '두 곳에 같은 값을 두면, 나중에 진입 주소를 연 브라우저가 이 흐름을 시작한 그 브라우저인지 맞춰 볼 수 있습니다(6단계).' },
   { id: 'issue', title: 'nonce 들고 포털로', route: '브라우저 → {portal}', part: 'request',
     key: '브라우저가 nonce를 들고 포털로 갑니다.',
@@ -72,7 +72,7 @@ const STEPS = [
     why: 'JWT가 브라우저를 거치면 주소, 방문 기록, 확장 프로그램에 남아 가로채일 수 있습니다. 서버끼리 보내 브라우저에는 보이지 않게 합니다.' },
   { id: 'toEntry', title: '진입 주소로 보냄', route: '{portal} → 브라우저', part: 'response',
     key: '브라우저는 토큰이 아니라 1회용 진입 주소만 받습니다.',
-    why: '진입 주소는 한 번만 쓸 수 있고 쓸 수 있는 시간도 짧아, 새어 나가도 다른 사람이 쓰기 어렵습니다. 실제 서비스는 60초 정도로 짧게 두지만, 이 시연은 단계마다 설명을 읽을 수 있게 10분으로 늘려 두었습니다.' },
+    why: '진입 주소는 한 번만, 짧은 시간 안에만 쓸 수 있어 새어 나가도 다른 사람이 쓰기 어렵습니다.' },
   { id: 'enter', title: '진입 주소 열기', route: '브라우저 → books-sso',
     key: '진입 주소를 연 브라우저가 처음 시작한 그 브라우저인지 확인합니다.',
     why: '남이 받은 진입 주소를 이 브라우저가 열면 남의 계정으로 로그인될 수 있습니다(로그인 CSRF). 쿠키의 nonce가 JWT에 담겨 온 nonce와 맞아야 통과합니다.' },
@@ -93,7 +93,7 @@ const STEPS = [
     why: '토큰은 서버 세션에만 두고 브라우저에는 세션 ID만 줍니다. 브라우저에서 돌아가는 스크립트가 토큰을 훔칠 수 없습니다.' },
   { id: 'home', group: '서비스 이용', title: '서비스 첫 화면', route: '브라우저 → books-service',
     key: '로그인한 사용자로 서비스 첫 화면을 엽니다.',
-    why: '이제부터는 세션 쿠키만으로 로그인 상태가 이어집니다. 다시 들어온 사용자는 바로 이 화면을 봅니다.' },
+    why: '이제부터는 세션 쿠키만으로 로그인 상태가 이어집니다. 실제 서비스에서는 이미 동의한 사용자라면 여기서 바로 "내 서재"를 봅니다.' },
   { id: 'consent', title: '약관 동의', route: '브라우저 → books-service', user: true,
     key: '전자책 서비스가 사용자에게 개인정보 처리 동의를 직접 받습니다.',
     why: '회사는 사용자가 누구인지 보증할 수 있지만, 전자책 회사가 개인정보를 처리하는 데 대한 동의는 본인만 할 수 있습니다. 실제 서비스는 처음 한 번만 묻지만, 이 시연은 매번 처음 들어온 것처럼 보이도록 로그인을 마치면 동의를 철회해 둡니다.' },
@@ -127,7 +127,7 @@ const ATTACKS = {
   toEntry: {
     intro: '로그인 CSRF: 공격자가 자기 계정으로 받은 진입 주소를 사용자가 열게 하면(링크, 이미지 태그 등) 사용자 브라우저가 공격자 계정으로 로그인될 수 있습니다. 공격자는 사용자가 그 계정에서 하는 일을 보게 됩니다.',
     list: [
-      { kind: 'login-csrf', title: '공격자의 진입 주소를 이 브라우저에서 열기', what: '공격자(company-a의 다른 사용자)가 흐름을 시작해 진입 주소를 얻고, 그 주소를 이 사용자의 브라우저가 엽니다. 진행 중인 흐름이 깨지지 않게 이 브라우저의 쿠키 복사본으로 엽니다.', harm: '사용자가 공격자 계정에 로그인된 줄 모르고 쓰고, 공격자는 그 계정에 남은 기록을 봅니다.', status: 403, check: 'nonce 확인' },
+      { kind: 'login-csrf', title: '공격자의 진입 주소를 이 브라우저에서 열기', what: '공격자(company-a의 다른 사용자)가 자기 계정으로 받은 진입 주소를 이 사용자의 브라우저가 엽니다.', harm: '사용자가 공격자 계정에 로그인된 줄 모르고 쓰고, 공격자는 그 계정에 남은 기록을 봅니다.', status: 403, check: 'nonce 확인' },
     ],
   },
   enter: {
@@ -469,7 +469,7 @@ function renderStart() {
       if (p.error) { groups += `<div class="banner bad">${esc(p.code)} 포털에 연결하지 못했습니다: ${esc(p.error)}</div>`; return; }
       const cards = p.employees.map((e) => `<button type="button" class="emp" data-portal="${esc(p.code)}" data-emp="${esc(e.id)}" ${S.busy ? 'disabled' : ''}>
           <span class="nm">${esc(e.name)}</span>
-          <span class="mono">사번 ${esc(e.id)} · 비밀번호 ${esc(e.password)}</span><span class="go">이 사용자로 시작 →</span></button>`).join('');
+          <span class="mono">사번 ${esc(e.id)}</span><span class="go">이 사용자로 시작 →</span></button>`).join('');
       groups += `<section class="co-group co${i % 4}"><div class="co-head"><span class="co-name">${esc(p.code)}</span>
           <span class="co-desc">포털 ${esc(new URL(p.url).host)} · 이 회사의 키로 JWT를 서명합니다</span></div><div class="pick">${cards}</div></section>`;
     });
@@ -478,7 +478,7 @@ function renderStart() {
   $('#main').innerHTML = `<section class="intro">
     <h2>회사 포털에서 전자책 서비스로, 다시 로그인하지 않고 들어가기</h2>
     <p class="scenario-line">사용자가 직접 하는 일은 셋뿐입니다. <b>① 포털에 로그인</b> → <b>② "전자책 바로가기" 클릭</b> → <b>③ 약관 동의</b>. 나머지는 브라우저가 알아서 이동하며 일어납니다.</p>
-    <p>사용자를 고르면 그 사용자로 포털에 로그인하며 시작하고, 이후로는 <b>다음</b> 버튼을 누를 때마다 실제 요청을 하나씩 보냅니다.</p>
+    <p>사용자를 고르면 사번과 비밀번호를 넣은 포털 로그인 화면에서 시작합니다. 이후로는 아래 버튼을 누를 때마다 실제 요청을 하나씩 보냅니다.</p>
     ${S.error ? `<div class="banner bad">${esc(S.error)}</div>` : ''}
     ${S.portalError ? `<div class="banner bad">포털 목록을 받지 못했습니다: ${esc(S.portalError)} <button class="btn" id="retry">다시 시도</button></div>` : ''}
     ${S.portals ? groups : (S.portalError ? '' : '<p class="muted">포털에서 사용자 목록을 받는 중…</p>')}
@@ -488,7 +488,6 @@ function renderStart() {
     <ul class="notes">
       <li>회사를 바꿔도 로그인 흐름은 같습니다. 달라지는 것은 사용자가 로그인하는 포털, JWT의 발급자(iss)와 서명 키, 그리고 books-sso 계정입니다. 그래서 사번이 같은 E1024라도 company-a와 company-b는 다른 계정이 됩니다.</li>
       <li>요청과 응답은 이 화면이 꾸민 값이 아니라 세 서비스가 실제로 주고받은 내용입니다.</li>
-      <li>처음 들어온 사용자에게는 약관 동의가 나오고, 다시 들어오면 건너뜁니다. 로그인을 마친 뒤 동의를 철회하면 다시 볼 수 있습니다.</li>
       <li>JWT 전달, 진입 주소 단계에서는 공격을 직접 보내 어느 검증에서 막히는지 볼 수 있습니다.</li>
     </ul></section>`;
   $('#main').querySelectorAll('.emp').forEach((b) => b.addEventListener('click', () => begin(b.dataset.portal, b.dataset.emp)));
@@ -683,7 +682,7 @@ function checks(id) {
       const loc = locOf(ex) || '';
       if (ex.status === 302) {
         ok(!loc.includes('eyJ'), 'JWT는 주소창에도, 브라우저 기록에도 남지 않습니다.', { h: 'Location' });
-        ok(loc.includes('/sso/enter?ticket='), '주소에는 ticket 하나만 붙습니다. 10분 안에 한 번만 쓸 수 있습니다 (학습용으로 늘린 시간, 실제로는 60초 정도).', { h: 'Location', param: 'ticket' });
+        ok(loc.includes('/sso/enter?ticket='), '주소에는 ticket 하나만 붙고, 한 번만 쓸 수 있습니다.', { h: 'Location', param: 'ticket' });
       }
       break;
     }
@@ -697,10 +696,9 @@ function checks(id) {
     }
     case 'oidcStart': {
       const loc = locOf(ex) || '';
-      info('state: 돌아온 응답이 내 요청의 것인지 확인합니다.', { h: 'Location', param: 'state' });
-      info('nonce: ID 토큰에 그대로 돌아와야 하는 값입니다.', { h: 'Location', param: 'nonce' });
-      ok(param(loc, 'code_challenge_method') === 'S256', 'code_challenge: 코드를 가로채도 토큰으로 못 바꾸게 합니다. (PKCE)',
-        { h: 'Location', param: ['code_challenge', 'code_challenge_method'] });
+      // 각 값의 뜻은 사용자 시점 아래의 주소 풀이 표에 있으므로, 여기서는 근거 위치만 짚는다
+      ok(param(loc, 'code_challenge_method') === 'S256', 'state, nonce, code_challenge를 주소에 실어 books-sso로 보냅니다. 각 값의 뜻은 위 표에 있습니다.',
+        { h: 'Location', param: ['state', 'nonce', 'code_challenge', 'code_challenge_method'] });
       if (setCookie(ex, 'JSESSIONID')) info('state와 code_verifier는 books-service 세션에 보관합니다. 그래서 여기서 세션이 생깁니다.', { side: 'res', h: 'Set-Cookie', has: 'JSESSIONID' });
       break;
     }
@@ -724,7 +722,7 @@ function checks(id) {
       const idt = tokenOf('token', 'id_token');
       if (idt) {
         ok(idt.claims.nonce === param(oidcLoc, 'nonce'), 'ID 토큰의 nonce가 7단계 값과 같습니다.', { tab: 'jwt', label: 'id_token', claim: 'nonce' });
-        info(`ID 토큰의 sub는 사번 ${S.run.employee.id}이 아니라 books-sso가 회사와 사번 쌍마다 만든 계정 ID입니다. 그래서 다른 회사에 같은 사번이 있어도 다른 계정이 됩니다.`, { tab: 'jwt', label: 'id_token', claim: 'sub' });
+        info(`ID 토큰의 sub에는 사번 대신 books-sso가 회사와 사번 쌍마다 만든 계정 ID가 들어갑니다. 그래서 다른 회사에 같은 사번(${S.run.employee.id})이 있어도 다른 계정이 됩니다.`, { tab: 'jwt', label: 'id_token', claim: 'sub' });
       }
       break;
     }
@@ -846,7 +844,7 @@ const SCENES = {
   login: { actArmed: '포털 로그인 화면에 사번과 비밀번호를 넣었습니다. 아래 "로그인"을 누르면 이 화면의 로그인 버튼을 누른 것처럼 실제 로그인 요청을 보냅니다.',
     act: '로그인되어 포털 첫 화면이 보입니다. 아래 "전자책 바로가기"를 누르면 이 화면의 같은 버튼을 누른 것처럼 다음 요청을 보냅니다.',
     markArmed: 'form button[type="submit"]', mark: 'a[href*="/sso/start"]' },
-  start: { act: '"전자책 바로가기"를 누릅니다. 이 버튼은 포털 안의 페이지가 아니라 전자책 회사의 출입 관리 서버(books-sso) 주소로 연결됩니다. 회사가 전자책 서비스와 계약할 때 받아 둔 주소입니다.',
+  start: { act: '"전자책 바로가기"를 눌렀습니다. 이 버튼은 포털 안의 페이지가 아니라, 회사가 전자책 서비스와 계약할 때 받아 둔 books-sso 주소로 연결됩니다.',
     show: 'login', mark: 'a[href*="/sso/start"]' },
   issue: { act: '사용자는 아무것도 누르지 않습니다. 브라우저가 응답을 따라 포털로 자동 이동합니다.' },
   assertion: { act: '사용자 화면은 그대로이고, 브라우저는 포털의 응답을 기다립니다. 그사이 포털 서버가 books-sso와 직접 주고받습니다.' },
@@ -970,6 +968,14 @@ function urlPartsHtml(url, title) {
     <table>${rows}</table><p class="muted">사용자에게는 주소창이 잠깐 바뀌는 것으로만 보이는 값입니다.</p></details>`;
 }
 
+/* 앞 단계 미리보기에서 이미 풀어 보인 주소인지. 같은 표를 단계마다 되풀이하지 않는다 */
+function shownBefore(id, url) {
+  const i = INDEX[id];
+  if (STEPS[i].s2s) return true;
+  const prev = i > 0 && S.data[STEPS[i - 1].id] ? sceneView(STEPS[i - 1].id) : null;
+  return !!prev && prev.redirect === url;
+}
+
 function sceneHtml(id) {
   const scene = SCENES[id];
   if (!scene || !S.data[id]) return '';
@@ -993,7 +999,7 @@ function sceneHtml(id) {
   return `<section class="scene${STEPS[INDEX[id]].user ? ' user' : ''}" aria-label="사용자 시점">
     <div class="scene-act"><span class="who">${STEPS[INDEX[id]].user ? '사용자가 하는 일' : '사용자에게 보이는 것'}</span>${gloss(act)}</div>
     <div class="bwin"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="addr mono">${esc(v.url || '')}</span></div>${view}</div>
-    ${urlPartsHtml(v.redirect || (v.wait ? v.url : null), v.redirect ? '넘어갈 주소 풀어 보기' : '지금 주소 풀어 보기')}
+    ${urlPartsHtml(v.redirect || (v.wait && !shownBefore(id, v.url) ? v.url : null), v.redirect ? '넘어갈 주소 풀어 보기' : '지금 주소 풀어 보기')}
   </section>`;
 }
 
