@@ -690,7 +690,7 @@ function checks(id) {
       const idt = tokenOf('token', 'id_token');
       if (idt) {
         ok(idt.claims.nonce === param(oidcLoc, 'nonce'), 'ID 토큰의 nonce가 7단계 값과 같습니다.', { tab: 'jwt', label: 'id_token', claim: 'nonce' });
-        info('sub는 사번이 아니라 books-sso 계정 ID입니다.', { tab: 'jwt', label: 'id_token', claim: 'sub' });
+        info(`ID 토큰의 sub는 사번 ${S.run.employee.id}이 아니라 books-sso가 회사와 사번 쌍마다 만든 계정 ID입니다.`, { tab: 'jwt', label: 'id_token', claim: 'sub' });
       }
       break;
     }
@@ -777,6 +777,38 @@ function attacksHtml(id) {
   return `<details class="practice" ${S.practiceOpen ? 'open' : ''}><summary><span class="eyebrow">선택 실습</span>
       <b>이 단계에서 공격해 보기</b><span class="count">${tried} / ${box.list.length} 시도</span></summary>
     <p>${gloss(box.intro)}</p>${items}</details>`;
+}
+
+/* ---------- 계정 비교 ---------- */
+/* 로그인을 마친 직원의 books-sso 계정 ID(ID 토큰의 sub)를 이 브라우저에 모아, 사번이 같아도 회사가 다르면 계정이 다른 것을 보여 준다 */
+const ACCOUNTS_KEY = 'demoAccounts';
+
+function loadAccounts() {
+  try { return JSON.parse(localStorage.getItem(ACCOUNTS_KEY)) || {}; } catch { return {}; }
+}
+
+function rememberAccount() {
+  const idt = tokenOf('token', 'id_token');
+  if (!idt?.claims.sub) return;
+  const all = loadAccounts();
+  const e = S.run.employee;
+  all[`${S.run.portal}/${e.id}`] = { portal: S.run.portal, id: e.id, name: e.name, account: idt.claims.sub };
+  try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(all)); } catch { /* 저장하지 못하면 비교만 빠진다 */ }
+}
+
+function accountsHtml() {
+  rememberAccount();
+  const rows = Object.values(loadAccounts()).sort((a, b) => a.id.localeCompare(b.id) || a.portal.localeCompare(b.portal));
+  const shared = new Set(rows.map((r) => r.id).filter((id, i, all) => all.indexOf(id) !== i));
+  const mine = `${S.run.portal}/${S.run.employee.id}`;
+  const table = `<table class="accounts"><thead><tr><th>회사</th><th>사번</th><th>이름</th><th>books-sso 계정 ID (ID 토큰의 sub)</th></tr></thead><tbody>
+    ${rows.map((r) => `<tr class="${shared.has(r.id) ? 'same-id' : ''} ${`${r.portal}/${r.id}` === mine ? 'mine' : ''}"><td>${esc(r.portal)}</td><td class="mono">${esc(r.id)}</td><td>${esc(r.name)}</td><td class="mono">${esc(r.account)}</td></tr>`).join('')}</tbody></table>`;
+  const other = (S.portals || []).flatMap((p) => (p.employees || []).map((e) => ({ portal: p.code, ...e })))
+    .find((e) => e.id === S.run.employee.id && e.portal !== S.run.portal);
+  const note = shared.size
+    ? '사번이 같아도 회사가 다르면 계정 ID가 다릅니다. books-sso는 발급자(iss)와 사번(sub)을 묶어 계정을 찾기 때문입니다.'
+    : other ? `${other.portal}의 ${other.name}님도 사번이 ${other.id}입니다. 그 직원으로도 로그인해 보면 계정 ID가 다른 것을 볼 수 있습니다.` : '';
+  return `<div class="accounts-box"><h4>지금까지 로그인한 books-sso 계정</h4>${table}${note ? `<p>${esc(note)}</p>` : ''}</div>`;
 }
 
 /* ---------- 그리기: 단계 화면 ---------- */
@@ -902,7 +934,7 @@ function renderStep() {
     ${finished ? `<div class="done-box"><h3>로그인 완료</h3><p>${esc(S.run.employee.name)}님이 books-service 첫 화면에 들어왔습니다. 브라우저에는 세션 쿠키만 있고, 토큰은 서버에만 있습니다.</p>
       <button type="button" class="btn primary" data-again="same">${S.data.consent ? '같은 직원으로 한 번 더 (약관 동의가 건너뛰어지는지 보기)' : '같은 직원으로 한 번 더'}</button>
       ${S.data.consent ? '' : '<button type="button" class="btn" data-again="withdraw" title="전자책 서비스에서 이 직원의 동의를 철회한 뒤 같은 직원으로 다시 시작합니다">동의를 철회하고 약관 동의부터 다시 보기</button>'}
-      <button type="button" class="btn" data-again="other">처음부터</button></div>` : ''}
+      <button type="button" class="btn" data-again="other">처음부터</button>${accountsHtml()}</div>` : ''}
     <p class="key">${gloss(step.key)}</p>
     ${step.why ? `<p class="why"><b>왜?</b> ${gloss(step.why)}</p>` : ''}
     ${timerHtml(step)}
@@ -1036,5 +1068,6 @@ setupTips();
     }
   }
   render();
-  if (!S.run) loadPortals();
+  // 진행 중에 새로고침해도 받아 둔다. 완료 화면의 계정 비교가 사번이 같은 다른 회사 직원을 찾는 데 쓴다
+  loadPortals();
 }());
