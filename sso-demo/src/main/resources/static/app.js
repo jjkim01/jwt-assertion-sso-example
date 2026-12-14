@@ -810,9 +810,9 @@ function attacksHtml(id) {
  */
 const SCENES = {
   login: { act: '포털 로그인 화면에서 사번과 비밀번호를 넣고 로그인합니다. 로그인하면 포털 첫 화면에 "전자책 바로가기" 버튼이 보입니다.',
-    mark: 'a[href*="/sso/start"]', caption: '다음 단계에서 사용자가 누를 버튼', press: true },
+    mark: 'a[href*="/sso/start"]', press: true },
   start: { act: '"전자책 바로가기"를 누릅니다. 이 버튼은 포털 안의 페이지가 아니라 전자책 회사의 출입 관리 서버(books-sso) 주소로 연결됩니다. 회사가 전자책 서비스와 계약할 때 받아 둔 주소입니다.',
-    show: 'login', mark: 'a[href*="/sso/start"]', caption: '누른 버튼' },
+    show: 'login', mark: 'a[href*="/sso/start"]' },
   issue: { act: '사용자는 아무것도 누르지 않습니다. 브라우저가 응답을 따라 포털로 자동 이동합니다.' },
   assertion: { act: '사용자 화면은 그대로이고, 브라우저는 포털의 응답을 기다립니다. 그사이 포털 서버가 books-sso와 직접 주고받습니다.' },
   toEntry: { act: '포털이 응답하자 브라우저가 진입 주소로 자동 이동합니다.' },
@@ -825,7 +825,7 @@ const SCENES = {
   home: { act: '전자책 서비스의 "내 서재"가 보입니다. "전자책 바로가기"를 누른 뒤로 사용자가 따로 한 일은 없습니다.',
     actRedirect: '처음 온 사용자라 "내 서재" 대신 약관 동의 화면으로 넘어갑니다. 바로가기를 누른 뒤로 사용자가 따로 한 일은 없습니다.' },
   consent: { act: '약관 동의 화면에서 필수 약관에 체크하고 "동의하고 시작하기"를 누릅니다. 그러면 "내 서재"가 보입니다.',
-    mark: 'input[name="terms"], button[type="submit"]', caption: '사용자가 체크하고 누르는 곳', press: true },
+    mark: 'input[name="terms"], button[type="submit"]', press: true },
 };
 
 const isHtml = (ex) => ex && ex.status === 200 && (resHeaders(ex, 'Content-Type')[0] || '').includes('text/html') && ex.responseBody;
@@ -891,6 +891,13 @@ function wireScenes() {
       };
       doc.addEventListener('click', handle, true);
       doc.addEventListener('submit', handle, true);
+      // 미리보기 속 버튼과 아래 "다음" 버튼이 같은 동작이므로, "다음" 버튼을 그 버튼의 색으로 칠한다
+      if (scenePressable(id)) {
+        const color = [...doc.querySelectorAll(SCENES[id].mark)].map((el) => frame.contentWindow.getComputedStyle(el).backgroundColor)
+          .find((c) => c && c !== 'transparent' && !/rgba\(.*, 0\)$/.test(c));
+        const next = $('#main [data-nav="next"]');
+        if (color && next) { next.style.background = color; next.style.borderColor = color; }
+      }
       // 누를 곳이 미리보기 가운데에 오도록 스크롤한다
       // scrollIntoView는 iframe을 감싼 상자까지 스크롤하므로, iframe 문서의 스크롤 위치만 직접 옮긴다
       const target = SCENES[id].mark && doc.querySelector(SCENES[id].mark);
@@ -913,14 +920,11 @@ function sceneHtml(id) {
     : redirected ? scene.actRedirect : scene.act;
   let view;
   if (v.html) {
-    // 표시 색은 아래 "다음" 버튼과 같은 색으로 해, 둘이 같은 동작이라는 것을 보이게 한다
-    const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
-    const style = scene.mark ? `<style>${scene.mark} { outline: 3px solid ${accent}; outline-offset: 3px; border-radius: 4px; }</style>` : '';
+    const style = scene.mark ? `<style>${scene.mark} { outline: 3px solid #f59e0b; outline-offset: 3px; border-radius: 4px; }</style>` : '';
     // 스크립트는 막고(allow-scripts 없음) 같은 출처만 허용해, 이 화면이 iframe 안의 클릭을 받아 처리할 수 있게 한다
     const pressable = scenePressable(id);
     const cursor = `<style>* { cursor: default !important; }${pressable ? `${scene.mark} { cursor: pointer !important; }` : ''}</style>`;
     view = `<div class="shot-wrap"><iframe class="shot" sandbox="allow-same-origin" tabindex="-1" title="사용자 브라우저에 보이는 화면" data-scene="${id}" srcdoc="${esc(v.html + style + cursor)}"></iframe></div>
-      ${scene.mark && scene.caption ? `<div class="shot-cap"><span class="mark-key"></span>${esc(scene.caption)}</div>` : ''}
       ${linkTarget(v, scene) ? `<div class="status-bar"><span>${v.opened ? '누른 버튼이 연 주소' : '누르면 이동할 주소'}</span><code>${esc(linkTarget(v, scene))}</code></div>` : ''}`;
   } else if (v.failed) {
     view = `<div class="blank bad">${esc(v.text || '요청이 거절되었습니다.')}</div>`;
