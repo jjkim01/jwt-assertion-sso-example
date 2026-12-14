@@ -126,10 +126,6 @@ final class DemoClient {
 		return post("/api/runs/" + run.id() + "/attacks/" + kind, null);
 	}
 
-	Reply withdraw(Run run) {
-		return post("/api/runs/" + run.id() + "/withdraw", null);
-	}
-
 	/**
 	 * 시연 화면이 내려받는 정적 파일. 화면에 적힌 규칙이 서버와 같은지 볼 때 쓴다.
 	 */

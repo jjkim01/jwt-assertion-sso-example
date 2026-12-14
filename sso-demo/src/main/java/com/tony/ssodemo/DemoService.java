@@ -1,5 +1,7 @@
 package com.tony.ssodemo;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -17,6 +19,8 @@ import java.util.UUID;
  */
 @Service
 class DemoService {
+
+	private static final Logger log = LoggerFactory.getLogger(DemoService.class);
 
 	/**
 	 * 시연 기록은 메모리에만 두고, 가장 오래 쓰이지 않은 것부터 버린다. 만든 순서로 버리면 다른 사람이 시연을
@@ -117,6 +121,9 @@ class DemoService {
 
 			run.next = following(pending, response);
 			String state = response.status() >= 400 ? "failed" : run.next == null ? "finished" : "continue";
+			if ("finished".equals(state) && run.entered) {
+				forgetConsent(run);
+			}
 			DemoRun.Hop hop = new DemoRun.Hop(List.of(response.exchange()), captured.serverToServer(),
 					run.browser.jar().snapshot(), run.nextView(), state);
 			run.hops.add(hop);
@@ -125,23 +132,17 @@ class DemoService {
 	}
 
 	/**
-	 * 로그인을 마친 직원의 브라우저로 전자책 서비스의 동의 철회를 보낸다. 다음에 같은 직원으로 들어오면 동의 화면이 다시 나온다.
+	 * 실제 서비스는 약관 동의를 처음 한 번만 받지만, 시연은 매번 처음 들어온 것처럼 약관 동의까지 보여 준다.
+	 * 로그인을 마치면 그 사용자의 브라우저로 전자책 서비스의 동의 철회를 보내 둔다. 이 요청은 시연 기록에 넣지 않는다.
 	 */
-	List<Exchange> withdraw(String id) {
-		DemoRun run = run(id);
-		synchronized (run) {
-			if (run.next != null || !run.entered) {
-				throw new ResponseStatusException(HttpStatus.CONFLICT, "로그인을 마친 뒤에 동의를 철회할 수 있습니다");
-			}
+	private void forgetConsent(DemoRun run) {
+		try {
 			URI home = properties.booksServiceUrl().resolve("/");
-			Browser.Response page = run.browser.get(home);
-			String csrf = Html.csrfToken(page.body())
-					.orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_GATEWAY, "전자책 서비스 첫 화면을 읽지 못했습니다"));
-			Browser.Response withdrawn = run.browser.post(home.resolve("/withdraw"), Map.of("_csrf", csrf));
-			if (withdrawn.status() != 302) {
-				throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "동의를 철회하지 못했습니다");
-			}
-			return List.of(page.exchange(), withdrawn.exchange());
+			Html.csrfToken(run.browser.get(home).body())
+					.ifPresent(csrf -> run.browser.post(home.resolve("/withdraw"), Map.of("_csrf", csrf)));
+		}
+		catch (RuntimeException ex) {
+			log.warn("[DEMO] consent withdrawal failed run={}", run.id, ex);
 		}
 	}
 

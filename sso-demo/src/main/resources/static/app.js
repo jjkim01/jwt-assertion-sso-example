@@ -80,9 +80,9 @@ const STEPS = [
   { id: 'home', group: '서비스 이용', title: '서비스 첫 화면', route: '브라우저 → books-service',
     key: '로그인한 사용자로 서비스 첫 화면을 엽니다.',
     why: '이제부터는 세션 쿠키만으로 로그인 상태가 이어집니다. 다시 들어온 사용자는 바로 이 화면을 봅니다.' },
-  { id: 'consent', title: '약관 동의 (처음 한 번)', route: '브라우저 → books-service', user: true,
-    key: '처음 온 사용자에게 개인정보 처리 동의를 직접 받습니다.',
-    why: '회사는 사용자가 누구인지 보증할 수 있지만, 전자책 회사가 개인정보를 처리하는 데 대한 동의는 본인만 할 수 있습니다.' },
+  { id: 'consent', title: '약관 동의', route: '브라우저 → books-service', user: true,
+    key: '전자책 서비스가 사용자에게 개인정보 처리 동의를 직접 받습니다.',
+    why: '회사는 사용자가 누구인지 보증할 수 있지만, 전자책 회사가 개인정보를 처리하는 데 대한 동의는 본인만 할 수 있습니다. 실제 서비스는 처음 한 번만 묻지만, 이 시연은 매번 처음 들어온 것처럼 보이도록 로그인을 마치면 동의를 철회해 둡니다.' },
 ];
 const INDEX = Object.fromEntries(STEPS.map((s, i) => [s.id, i]));
 
@@ -308,22 +308,6 @@ async function begin(portal, employee) {
   render(true);
 }
 
-/* 로그인을 마친 사용자의 동의를 전자책 서비스에서 철회하고, 같은 사용자로 다시 시작해 약관 동의 단계를 보여 준다 */
-async function withdrawAndBegin() {
-  if (S.busy) return;
-  S.busy = true; S.error = null; render();
-  try {
-    await api('POST', `/api/runs/${S.run.id}/withdraw`);
-  } catch (e) {
-    S.busy = false;
-    if (e.status === 404) S.lost = true; else S.error = e.message;
-    render();
-    return;
-  }
-  S.busy = false;
-  begin(S.run.portal, S.run.employee.id);
-}
-
 function reset() {
   S.run = null; S.data = {}; S.failed = null; S.cur = -1; S.reached = -1; S.armed = false; S.state = 'idle'; S.next = null; S.error = null; S.attacks = {}; S.practiceOpen = false; S.lost = false;
 }
@@ -479,7 +463,7 @@ function renderStart() {
   // 바로 시작할 수 있도록 사용자 선택을 위에 두고, 큰 그림과 참고 설명은 아래로 내린다
   $('#main').innerHTML = `<section class="intro">
     <h2>회사 포털에서 전자책 서비스로, 다시 로그인하지 않고 들어가기</h2>
-    <p class="scenario-line">사용자가 직접 하는 일은 셋뿐입니다. <b>① 포털에 로그인</b> → <b>② "전자책 바로가기" 클릭</b> → <b>③ 처음 한 번 약관 동의</b>. 나머지는 브라우저가 알아서 이동하며 일어납니다.</p>
+    <p class="scenario-line">사용자가 직접 하는 일은 셋뿐입니다. <b>① 포털에 로그인</b> → <b>② "전자책 바로가기" 클릭</b> → <b>③ 약관 동의</b>. 나머지는 브라우저가 알아서 이동하며 일어납니다.</p>
     <p>사용자를 고르면 그 사용자로 포털에 로그인하며 시작하고, 이후로는 <b>다음</b> 버튼을 누를 때마다 실제 요청을 하나씩 보냅니다.</p>
     ${S.error ? `<div class="banner bad">${esc(S.error)}</div>` : ''}
     ${S.portalError ? `<div class="banner bad">포털 목록을 받지 못했습니다: ${esc(S.portalError)} <button class="btn" id="retry">다시 시도</button></div>` : ''}
@@ -738,7 +722,7 @@ function checks(id) {
       break;
     }
     case 'home': {
-      if (ex.status === 302) info('처음 온 사용자라 약관 동의로 보냅니다.', { h: 'Location' });
+      if (ex.status === 302) info('동의 기록이 없는 사용자라 약관 동의로 보냅니다.', { h: 'Location' });
       else ok(ex.status === 200, '이미 동의한 사용자라 바로 열립니다.', { status: true });
       break;
     }
@@ -860,8 +844,8 @@ const SCENES = {
   token: { act: '사용자 화면은 그대로이고, 브라우저는 전자책 서비스의 응답을 기다립니다. 그사이 전자책 서비스 서버가 books-sso에서 토큰을 받습니다.' },
   session: { act: '응답이 오면 브라우저가 전자책 서비스 첫 화면으로 이동합니다.' },
   home: { act: '전자책 서비스의 "내 서재"가 보입니다. "전자책 바로가기"를 누른 뒤로 사용자가 따로 한 일은 없습니다.',
-    actRedirect: '처음 온 사용자라 "내 서재" 대신 약관 동의 화면으로 넘어갑니다. 바로가기를 누른 뒤로 사용자가 따로 한 일은 없습니다.' },
-  consent: { actArmed: '처음 온 사용자라 약관 동의 화면이 보입니다. 아래 "동의하고 시작하기"를 누르면 필수 약관에 체크하고 이 화면의 같은 버튼을 누른 것처럼 동의를 보냅니다.',
+    actRedirect: '동의 기록이 없어 "내 서재" 대신 약관 동의 화면으로 넘어갑니다. 바로가기를 누른 뒤로 사용자가 따로 한 일은 없습니다.' },
+  consent: { actArmed: '약관 동의 화면이 보입니다. 아래 "동의하고 시작하기"를 누르면 필수 약관에 체크하고 이 화면의 같은 버튼을 누른 것처럼 동의를 보냅니다.',
     act: '필수 약관에 동의해 "내 서재"가 보입니다. 바로가기를 누른 뒤로 사용자가 한 일은 이 동의뿐입니다.',
     markArmed: 'button[type="submit"]' },
 };
@@ -1155,15 +1139,14 @@ function renderStep() {
     ${failedHere ? `<div class="banner bad fail-box"><b>흐름이 여기서 멈췄습니다.</b> 서버가 요청을 거절했습니다. 거절 이유는 아래에 있습니다.
       <div class="again"><button type="button" class="btn primary" data-again="same">같은 사용자로 다시 시작</button>
       <button type="button" class="btn" data-again="other">처음부터</button></div></div>` : ''}
-    ${finished ? `<div class="done-box"><h3>로그인 완료</h3><p>${esc(S.run.employee.name)}님이 books-service 첫 화면에 들어왔습니다. 브라우저에는 세션 쿠키만 있고, 토큰은 서버에만 있습니다.</p>
-      <button type="button" class="btn primary" data-again="same">${S.data.consent ? '같은 사용자로 한 번 더 (약관 동의가 건너뛰어지는지 보기)' : '같은 사용자로 한 번 더'}</button>
-      ${S.data.consent ? '' : '<button type="button" class="btn" data-again="withdraw" title="전자책 서비스에서 이 사용자의 동의를 철회한 뒤 같은 사용자로 다시 시작합니다">동의를 철회하고 약관 동의부터 다시 보기</button>'}
-      <button type="button" class="btn" data-again="other">처음부터</button>${accountsHtml()}</div>` : ''}
     ${sceneHtml(step.id)}
     <p class="key">${gloss(step.key)}</p>
     ${step.why ? `<p class="why"><b>왜?</b> ${gloss(step.why)}</p>` : ''}
     ${timerHtml(step)}
     ${checkItems && !S.armed ? `<ol class="checks">${checkItems}</ol>` : ''}
+    ${finished ? `<div class="done-box"><h3>로그인 완료</h3><p>${esc(S.run.employee.name)}님이 전자책 서비스 "내 서재"에 들어왔습니다. 브라우저에는 세션 쿠키만 있고, 토큰은 서버에만 있습니다.</p>
+      <button type="button" class="btn" data-again="same">같은 사용자로 다시 해 보기</button>
+      <button type="button" class="btn" data-again="other">다른 사용자로 해 보기</button>${accountsHtml()}</div>` : ''}
     ${navHtml()}
     ${attacksHtml(step.id)}`;
 
@@ -1183,7 +1166,6 @@ function renderStep() {
   $('#main').querySelector('.practice')?.addEventListener('toggle', (e) => { S.practiceOpen = e.target.open; });
   $('#main').querySelectorAll('[data-again]').forEach((b) => b.addEventListener('click', () => {
     if (b.dataset.again === 'same') begin(S.run.portal, S.run.employee.id);
-    else if (b.dataset.again === 'withdraw') withdrawAndBegin();
     else restart();
   }));
   renderRef(items);

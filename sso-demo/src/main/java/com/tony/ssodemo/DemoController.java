@@ -50,11 +50,6 @@ class DemoController {
 		return demo.next(id);
 	}
 
-	@PostMapping("/api/runs/{id}/withdraw")
-	List<Exchange> withdraw(@PathVariable String id) {
-		return demo.withdraw(id);
-	}
-
 	@PostMapping("/api/runs/{id}/attacks/{kind}")
 	Attacks.AttackView attack(@PathVariable String id, @PathVariable String kind) {
 		return attacks.run(id, kind);

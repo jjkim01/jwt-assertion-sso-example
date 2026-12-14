@@ -359,8 +359,8 @@ details.raw > summary { font-size: 12px; }
 .bwin .addr { flex: 1; min-width: 0; background: #fff; border: 1px solid #d0d7de; border-radius: 999px; padding: 2px 12px; font-size: 12px; color: #424a53;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 실제 화면을 60%로 줄여 스크린숏처럼 보여 준다 */
-.bwin .shot-wrap { height: 190px; overflow: hidden; background: #fff; }
-.bwin .shot { display: block; width: calc(100% / .6); height: calc(190px / .6); border: 0; background: #fff; transform: scale(.6); transform-origin: 0 0; }
+.bwin .shot-wrap { height: 240px; overflow: hidden; background: #fff; }
+.bwin .shot { display: block; width: calc(100% / .6); height: calc(240px / .6); border: 0; background: #fff; transform: scale(.6); transform-origin: 0 0; }
 .bwin .blank { padding: 18px 14px; font-size: 13px; color: #57606a; background: #fff; line-height: 1.6; overflow-wrap: anywhere; }
 .bwin .blank.bad { color: #cf222e; }
 .bwin .spin { display: inline-block; width: 11px; height: 11px; border: 2px solid #c9ced6; border-top-color: #57606a; border-radius: 50%; margin-right: 8px; vertical-align: -1px; animation: spin 1s linear infinite; }

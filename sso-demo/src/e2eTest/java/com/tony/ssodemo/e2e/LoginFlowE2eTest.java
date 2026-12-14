@@ -53,24 +53,17 @@ class LoginFlowE2eTest {
 		assertThat(first).isNotEqualTo("E1024");
 	}
 
+	/**
+	 * 시연은 로그인을 마칠 때마다 동의를 철회해 두므로, 같은 사용자로 다시 들어와도 약관 동의가 나온다.
+	 */
 	@Test
-	void asksForConsentOnlyUntilTheEmployeeAgreesAndAgainAfterWithdrawing() {
-		DemoClient.Run agreed = demo.runToEnd("company-a", "E2048");
-		assertThat(demo.runToEnd("company-a", "E2048").sawConsentForm()).isFalse();
+	void asksForConsentOnEveryRun() {
+		DemoClient.Run first = demo.runToEnd("company-a", "E2048");
+		DemoClient.Run second = demo.runToEnd("company-a", "E2048");
 
-		assertThat(demo.withdraw(agreed).status()).isEqualTo(200);
-		DemoClient.Run afterWithdrawal = demo.runToEnd("company-a", "E2048");
-
-		assertThat(afterWithdrawal.sawConsentForm()).isTrue();
-		assertThat(afterWithdrawal.state()).isEqualTo("finished");
-		assertThat(demo.runToEnd("company-a", "E2048").sawConsentForm()).isFalse();
-	}
-
-	@Test
-	void refusesToWithdrawBeforeTheLoginFinishes() {
-		DemoClient.Run run = demo.start("company-a", "E1024");
-
-		assertThat(demo.withdraw(run).status()).isEqualTo(409);
+		assertThat(second.sawConsentForm()).isTrue();
+		assertThat(first.state()).isEqualTo("finished");
+		assertThat(second.state()).isEqualTo("finished");
 	}
 
 	@Test
