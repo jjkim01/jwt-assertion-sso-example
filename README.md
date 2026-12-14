@@ -36,8 +36,14 @@ Spring Authorization Server는 OAuth 2.0과 OIDC의 기본 흐름을 제공하�
 - **발급자와 서명 키 바인딩**: JWT의 `iss`(발급한 회사)로 회사를 찾고, 그 회사에 등록된 공개키로만 서명을 확인합니다. 그래서 한 회사가 다른 회사 이름으로 JWT를 보내도 통과하지 못합니다.
 - **`nonce`로 로그인 CSRF 방지**: 로그인 CSRF는 공격자가 다른 사람의 브라우저를 공격자 계정으로 로그인시키는 공격입니다. `books-sso`가 흐름을 시작할 때 브라우저에 일회용 값(`nonce`)을 심고, 진입 주소를 열 때 JWT에 담겨 온 값과 같은지 확인합니다.
 - **서버 간 토큰 교환**: JWT와 액세스 토큰은 서버끼리만 주고받고, 브라우저에는 한 번만 쓸 수 있는 진입 주소만 넘깁니다. 그래서 토큰이 주소창이나 브라우저 기록에 남지 않습니다. 받은 토큰은 `books-service` 서버에만 두고, 브라우저와는 HttpOnly 세션 쿠키를 쓰는 세션 기반 로그인으로 이어집니다.
-- **표준 OIDC 로그인**: `books-service`는 OAuth 2.0 인가 코드 흐름(PKCE 포함) 위에 OIDC가 더한 `openid` scope, `nonce`, ID 토큰으로 로그인합니다. ID 토큰의 서명, `iss`, `aud`, `exp`, `nonce`는 Spring Security가 [OIDC Core](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation) 규칙대로 확인하고, 함께 받은 액세스 토큰은 로그인에 쓰지 않습니다.
+- **표준 OIDC 로그인**: `books-service`는 OAuth 2.0 인가 코드 흐름(PKCE 포함) 위에 OIDC가 더한 `openid` scope, `nonce`, ID 토큰으로 로그인합니다. ID 토큰의 서명, `iss`, `aud`, `exp`, `nonce`는 Spring Security가 [OIDC Core](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation) 규칙대로 확인하고, 함께 받은 액세스 토큰은 로그인에 쓰지 않습니다. 시연 화면에서는 OIDC가 OAuth 2.0에 더한 부분을 같은 색으로 강조합니다.
 - **최초 로그인 시 자동 계정 생성(JIT 프로비저닝)**: 사용자 명단을 미리 받지 않고, 사용자가 처음 들어올 때 `iss`와 `sub`를 묶어 계정을 만듭니다. 개인정보 처리 동의는 회사가 대신할 수 없어서, 이때 `books-service`가 사용자에게 약관과 마케팅 동의를 한 번 받습니다.
+
+이 검증들이 실제로 공격을 막는지는 시연 화면의 "JWT 전달", "진입 주소로 보냄", "진입 주소 열기" 단계에서 공격 8가지를 직접 보내 확인할 수 있습니다.
+
+![공격 실습 화면](docs/images/attack.png)
+
+서명을 뺀 JWT(`alg: none`)를 보내 `books-sso`가 서명 확인에서 거절한 화면입니다.
 
 ## 아키텍처
 
@@ -108,11 +114,7 @@ sequenceDiagram
 docker compose up -d --build
 ```
 
-http://demo.localhost:8000 을 열고 사용자를 고르면 시작합니다. 아래 버튼을 누를 때마다 실제 요청이 하나씩 오가고, 사용자가 직접 하는 일은 포털 로그인, "전자책 바로가기" 클릭, 약관 동의 셋뿐입니다. "JWT 전달", "진입 주소로 보냄", "진입 주소 열기" 단계에서는 공격을 직접 보내 어느 검증에서 막히는지 볼 수 있습니다.
-
-![공격 실습 화면](docs/images/attack.png)
-
-서명을 뺀 JWT(`alg: none`)를 보내 `books-sso`가 서명 확인에서 거절한 화면입니다. OIDC가 OAuth 2.0에 더한 부분은 화면에서 같은 색으로 강조합니다.
+http://demo.localhost:8000 을 열고 사용자를 고르면 시작합니다. 아래 버튼을 누를 때마다 실제 요청이 하나씩 오가고, 사용자가 직접 하는 일은 포털 로그인, "전자책 바로가기" 클릭, 약관 동의 셋뿐입니다.
 
 ## 테스트
 
