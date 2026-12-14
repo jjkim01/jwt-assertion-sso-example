@@ -115,7 +115,7 @@ const ATTACKS = {
   },
 };
 
-const S = { portals: null, portalError: null, run: null, data: {}, failed: null, cur: -1, reached: -1, state: 'idle', next: null, busy: false, error: null, attacks: {}, tab: null, practiceOpen: false, lost: false };
+const S = { portals: null, portalError: null, run: null, data: {}, failed: null, cur: -1, reached: -1, armed: false, state: 'idle', next: null, busy: false, error: null, attacks: {}, tab: null, practiceOpen: false, lost: false };
 
 /* ---------- 도우미 ---------- */
 const $ = (sel) => document.querySelector(sel);
@@ -289,6 +289,8 @@ async function begin(portal, employee) {
     reset();
     adopt(body);
     S.cur = 0;
+    // 로그인 요청은 시작할 때 이미 보냈지만, 먼저 입력을 마친 로그인 화면을 보여 주고 "로그인"을 눌러야 결과를 보여 준다
+    S.armed = true;
   } catch (e) {
     S.error = e.message;
   }
@@ -314,7 +316,7 @@ async function withdrawAndBegin() {
 }
 
 function reset() {
-  S.run = null; S.data = {}; S.failed = null; S.cur = -1; S.reached = -1; S.state = 'idle'; S.next = null; S.error = null; S.attacks = {}; S.practiceOpen = false; S.lost = false;
+  S.run = null; S.data = {}; S.failed = null; S.cur = -1; S.reached = -1; S.armed = false; S.state = 'idle'; S.next = null; S.error = null; S.attacks = {}; S.practiceOpen = false; S.lost = false;
 }
 
 function adopt(view) {
@@ -324,6 +326,7 @@ function adopt(view) {
 
 async function forward() {
   if (S.busy || !S.run) return;
+  if (S.armed) { S.armed = false; render(true); return; }
   const j = loadedAfter(S.cur);
   const atConsent = STEPS[S.cur]?.id === 'consent';
   if (j !== -1) { S.cur = j; save(); render(true); return; }
@@ -348,14 +351,14 @@ async function forward() {
 }
 
 function back() {
-  if (S.busy) return;
+  if (S.busy || S.armed) return;
   const j = loadedBefore(S.cur);
   if (j !== -1) { S.cur = j; save(); render(true); }
 }
 
 function go(i) {
   if (S.busy || !S.data[STEPS[i].id] || i > S.reached) return;
-  S.cur = i; save(); render(true);
+  S.cur = i; S.armed = false; save(); render(true);
 }
 
 async function attack(kind) {
@@ -459,7 +462,7 @@ function renderStart() {
       if (p.error) { groups += `<div class="banner bad">${esc(p.code)} 포털에 연결하지 못했습니다: ${esc(p.error)}</div>`; return; }
       const cards = p.employees.map((e) => `<button type="button" class="emp" data-portal="${esc(p.code)}" data-emp="${esc(e.id)}" ${S.busy ? 'disabled' : ''}>
           <span class="nm">${esc(e.name)}</span>
-          <span class="mono">사번 ${esc(e.id)} · 비밀번호 ${esc(e.password)}</span><span class="go">이 사용자로 로그인 시작 →</span></button>`).join('');
+          <span class="mono">사번 ${esc(e.id)} · 비밀번호 ${esc(e.password)}</span><span class="go">이 사용자로 시작 →</span></button>`).join('');
       groups += `<section class="co-group co${i % 4}"><div class="co-head"><span class="co-name">${esc(p.code)}</span>
           <span class="co-desc">포털 ${esc(new URL(p.url).host)} · 이 회사의 키로 JWT를 서명합니다</span></div><div class="pick">${cards}</div></section>`;
     });
@@ -809,8 +812,9 @@ function attacksHtml(id) {
  * 스크립트와 이동을 막은 iframe에 그린다. mark는 사용자가 다음에 누를 곳에 테두리를 그린다.
  */
 const SCENES = {
-  login: { act: '포털 로그인 화면에서 사번과 비밀번호를 넣고 "로그인"을 누릅니다. 로그인하면 포털 첫 화면으로 넘어갑니다.',
-    mark: 'form button[type="submit"]', filled: true },
+  login: { actArmed: '포털 로그인 화면에 사번과 비밀번호를 넣었습니다. 아래 "로그인"을 누르면 이 화면의 로그인 버튼을 누른 것처럼 실제 로그인 요청을 보냅니다.',
+    act: '로그인되어 포털 첫 화면이 보입니다. 아래 "전자책 바로가기"를 누르면 이 화면의 같은 버튼을 누른 것처럼 다음 요청을 보냅니다.',
+    markArmed: 'form button[type="submit"]', mark: 'a[href*="/sso/start"]' },
   start: { act: '"전자책 바로가기"를 누릅니다. 이 버튼은 포털 안의 페이지가 아니라 전자책 회사의 출입 관리 서버(books-sso) 주소로 연결됩니다. 회사가 전자책 서비스와 계약할 때 받아 둔 주소입니다.',
     show: 'login', mark: 'a[href*="/sso/start"]' },
   issue: { act: '사용자는 아무것도 누르지 않습니다. 브라우저가 응답을 따라 포털로 자동 이동합니다.' },
@@ -824,8 +828,9 @@ const SCENES = {
   session: { act: '응답이 오면 브라우저가 전자책 서비스 첫 화면으로 이동합니다.' },
   home: { act: '전자책 서비스의 "내 서재"가 보입니다. "전자책 바로가기"를 누른 뒤로 사용자가 따로 한 일은 없습니다.',
     actRedirect: '처음 온 사용자라 "내 서재" 대신 약관 동의 화면으로 넘어갑니다. 바로가기를 누른 뒤로 사용자가 따로 한 일은 없습니다.' },
-  consent: { act: '약관 동의 화면에서 필수 약관에 체크하고 "동의하고 시작하기"를 누릅니다. 그러면 "내 서재"가 보입니다.',
-    mark: 'input[name="terms"], button[type="submit"]' },
+  consent: { actArmed: '처음 온 사용자라 약관 동의 화면이 보입니다. 아래 "동의하고 시작하기"를 누르면 필수 약관에 체크하고 이 화면의 같은 버튼을 누른 것처럼 동의를 보냅니다.',
+    act: '필수 약관에 동의해 "내 서재"가 보입니다. 바로가기를 누른 뒤로 사용자가 한 일은 이 동의뿐입니다.',
+    markArmed: 'button[type="submit"]' },
 };
 
 const isHtml = (ex) => ex && ex.status === 200 && (resHeaders(ex, 'Content-Type')[0] || '').includes('text/html') && ex.responseBody;
@@ -842,36 +847,38 @@ function sceneView(id) {
     return { url: req?.url, wait: true };
   }
   if (step.part === 'request') return { url: last?.url, wait: true };
-  // 로그인 단계는 결과 화면 대신, 사용자가 사번과 비밀번호를 넣은 로그인 화면을 보여 준다
-  if (scene.filled) {
+  // "로그인"을 누르기 전에는 사번과 비밀번호를 넣은 로그인 화면을, 누른 뒤에는 로그인한 포털 첫 화면을 보여 준다
+  if (id === 'login' && S.armed) {
     const form = shown.find((e) => isHtml(e) && /\/login$/.test(new URL(e.url).pathname));
     const sent = new URLSearchParams(shown.find((e) => e.method === 'POST')?.requestBody || '');
     if (!form) return {};
     const doc = new DOMParser().parseFromString(form.responseBody, 'text/html');
     for (const name of ['username', 'password']) doc.querySelector(`input[name="${name}"]`)?.setAttribute('value', sent.get(name) || '');
     doc.querySelector('[autofocus]')?.removeAttribute('autofocus');
-    return { url: form.url, html: '<!DOCTYPE html>' + doc.documentElement.outerHTML };
+    return { url: form.url, html: '<!DOCTYPE html>' + doc.documentElement.outerHTML, mark: scene.markArmed, armed: true };
   }
   if (scene.show) {
     const page = shown.filter(isHtml).pop();
-    return { url: page?.url, html: page?.responseBody, opened: browserEx(id)[0]?.url };
+    return { url: page?.url, html: page?.responseBody, opened: browserEx(id)[0]?.url, mark: scene.mark };
   }
+  // 동의를 보내기 전에는 동의 화면을, 보낸 뒤에는 동의를 마치고 보이는 "내 서재"를 보여 준다
   if (id === 'consent') {
     const page = shown.filter(isHtml).pop();
-    return { url: page?.url, html: page?.responseBody };
+    const before = !shown.some((e) => e.method === 'POST');
+    return { url: page?.url, html: page?.responseBody, mark: before ? scene.markArmed : null, armed: before };
   }
   if (!last) return {};
   if (last.status >= 400) return { url: last.url, text: last.responseBody, failed: true };
-  if (isHtml(last)) return { url: last.url, html: last.responseBody };
+  if (isHtml(last)) return { url: last.url, html: last.responseBody, mark: scene.mark };
   const loc = locOf(last);
   return { url: last.url, redirect: loc ? new URL(loc, last.url).href : null };
 }
 
 /* 표시된 곳이 링크면 그 주소. 브라우저가 링크에 마우스를 올릴 때 아래에 보여 주는 주소와 같다 */
-function linkTarget(v, scene) {
+function linkTarget(v) {
   if (v.opened) return v.opened;
-  if (!v.html || !scene.mark) return null;
-  const a = new DOMParser().parseFromString(v.html, 'text/html').querySelector(scene.mark);
+  if (!v.html || !v.mark) return null;
+  const a = new DOMParser().parseFromString(v.html, 'text/html').querySelector(v.mark);
   return a?.getAttribute('href') && a.tagName === 'A' ? new URL(a.getAttribute('href'), v.url).href : null;
 }
 
@@ -888,9 +895,17 @@ function wireScenes() {
       doc.__wired = true;
       const block = (e) => { e.preventDefault(); e.stopPropagation(); };
       for (const type of ['click', 'submit', 'mousedown', 'keydown']) doc.addEventListener(type, block, true);
+      const mark = frame.dataset.mark;
+      // 아래 버튼이 미리보기 속 버튼을 누르는 것과 같은 일을 할 때는, 그 버튼과 같은 색으로 칠한다
+      const press = $('#main [data-nav="next"][data-press]');
+      const pressed = mark && press && doc.querySelector(mark);
+      if (pressed) {
+        const color = frame.contentWindow.getComputedStyle(pressed).backgroundColor;
+        if (color && !/rgba\(.*, 0\)$|transparent/.test(color)) { press.style.background = color; press.style.borderColor = color; }
+      }
       // 표시된 곳이 미리보기 아래로 잘리면, 그곳이 아래쪽에 보일 만큼만 스크롤한다
       // scrollIntoView는 iframe을 감싼 상자까지 스크롤하므로, iframe 문서의 스크롤 위치만 직접 옮긴다
-      const target = SCENES[id].mark && doc.querySelector(SCENES[id].mark);
+      const target = mark && doc.querySelector(mark);
       if (target && doc.scrollingElement) {
         const bottom = target.getBoundingClientRect().bottom + doc.scrollingElement.scrollTop;
         doc.scrollingElement.scrollTop = Math.max(0, bottom - frame.clientHeight * 0.8);
@@ -907,14 +922,13 @@ function sceneHtml(id) {
   const v = sceneView(id);
   const redirected = id === 'home' && v.redirect;
   const act = v.failed ? '서버가 요청을 거절해, 사용자 브라우저에는 아래 거절 문구만 보이고 흐름이 멈춥니다. 실제 사용자도 이 화면을 보게 됩니다.'
-    : redirected ? scene.actRedirect : scene.act;
+    : redirected ? scene.actRedirect : v.armed ? scene.actArmed : scene.act;
   let view;
   if (v.html) {
-    const style = scene.mark ? `<style>${scene.mark} { outline: 3px solid #f59e0b; outline-offset: 3px; border-radius: 4px; }</style>` : '';
     // 스크립트는 막고(allow-scripts 없음) 같은 출처만 허용해, 이 화면이 iframe 안의 클릭을 받아 막을 수 있게 한다
     const cursor = '<style>* { cursor: default !important; }</style>';
-    view = `<div class="shot-wrap"><iframe class="shot" sandbox="allow-same-origin" tabindex="-1" title="사용자 브라우저에 보이는 화면" data-scene="${id}" srcdoc="${esc(v.html + style + cursor)}"></iframe></div>
-      ${linkTarget(v, scene) ? `<div class="status-bar"><span>${v.opened ? '누른 버튼이 연 주소' : '누르면 이동할 주소'}</span><code>${esc(linkTarget(v, scene))}</code></div>` : ''}`;
+    view = `<div class="shot-wrap"><iframe class="shot" sandbox="allow-same-origin" tabindex="-1" title="사용자 브라우저에 보이는 화면" data-scene="${id}" data-mark="${esc(v.mark || '')}" srcdoc="${esc(v.html + cursor)}"></iframe></div>
+      ${linkTarget(v) ? `<div class="status-bar"><span>${v.opened ? '누른 버튼이 연 주소' : '누르면 이동할 주소'}</span><code>${esc(linkTarget(v))}</code></div>` : ''}`;
   } else if (v.failed) {
     view = `<div class="blank bad">${esc(v.text || '요청이 거절되었습니다.')}</div>`;
   } else if (v.wait) {
@@ -967,14 +981,19 @@ function navHtml() {
   const id = STEPS[S.cur].id;
   let label = null;
   let hint = '';
-  if (j !== -1) label = `다음: ${STEPS[j].title}`;
+  // 사용자가 화면의 버튼을 누르는 단계에서는, 아래 버튼 이름을 미리보기 속 그 버튼과 똑같이 한다
+  let press = false;
+  const nextId = j !== -1 ? STEPS[j].id : pendingStep();
+  if (S.armed) { label = '로그인'; press = true; hint = '사번과 비밀번호를 포털에 보냅니다'; }
+  else if (id === 'consent' && j === -1 && S.next?.method === 'POST' && S.state === 'continue' && !S.lost) { label = '동의하고 시작하기'; press = true; hint = '필수 약관 동의를 전자책 서비스에 보냅니다'; }
+  else if (nextId === 'start' && (j !== -1 || (S.state === 'continue' && !S.lost))) { label = '전자책 바로가기'; press = true; hint = j === -1 ? `${hostLabel(S.next.url)}에 실제 요청을 보냅니다` : ''; }
+  else if (j !== -1) label = `다음: ${STEPS[j].title}`;
   else if (S.state === 'continue' && !S.lost) {
-    if (id === 'consent' && S.next?.method === 'POST') { label = '약관에 동의하고 계속'; hint = '동의 양식을 제출합니다'; }
-    else { const p = pendingStep(); label = `다음: ${p ? STEPS[INDEX[p]].title : '다음 요청'}`; hint = `${hostLabel(S.next.url)}에 실제 요청을 보냅니다`; }
+    label = `다음: ${nextId ? STEPS[INDEX[nextId]].title : '다음 요청'}`; hint = `${hostLabel(S.next.url)}에 실제 요청을 보냅니다`;
   }
   return `<div class="nav">
-    ${label ? `<button type="button" class="btn primary" data-nav="next" ${S.busy ? 'disabled' : ''}>${S.busy ? '요청 보내는 중…' : esc(label) + ' →'}</button>` : ''}
-    <button type="button" class="btn" data-nav="back" ${prev === -1 || S.busy ? 'disabled' : ''}>← 이전</button>
+    ${label ? `<button type="button" class="btn primary" data-nav="next" ${press ? 'data-press' : ''} ${S.busy ? 'disabled' : ''}>${S.busy ? '요청 보내는 중…' : esc(label) + (press ? '' : ' →')}</button>` : ''}
+    <button type="button" class="btn" data-nav="back" ${prev === -1 || S.busy || S.armed ? 'disabled' : ''}>← 이전</button>
     <button type="button" class="btn ref-open-btn" data-ref-open>근거 데이터</button>
     ${hint && !S.busy ? `<span class="hint">${esc(hint)}</span>` : ''}</div>`;
 }
@@ -1089,7 +1108,7 @@ function renderStep() {
     <p class="key">${gloss(step.key)}</p>
     ${step.why ? `<p class="why"><b>왜?</b> ${gloss(step.why)}</p>` : ''}
     ${timerHtml(step)}
-    ${checkItems ? `<ol class="checks">${checkItems}</ol>` : ''}
+    ${checkItems && !S.armed ? `<ol class="checks">${checkItems}</ol>` : ''}
     ${navHtml()}
     ${attacksHtml(step.id)}`;
 
@@ -1119,6 +1138,12 @@ function renderStep() {
 /* 참고 자료: 이 단계에서 실제로 오간 데이터. 가운데 "볼 곳"의 번호를 근거 위치에 붙이고, 나머지 줄은 흐리게 한다 */
 function renderRef(items = stepItems()) {
   const step = STEPS[S.cur];
+  if (S.armed) {
+    $('#ref').innerHTML = `<div class="ref-head"><button type="button" class="ref-close" data-ref-close>닫기</button><span class="eyebrow">근거 데이터</span><h3>이 단계에서 실제로 오간 데이터</h3>
+      <p>"로그인"을 누르면 포털과 주고받은 요청과 응답이 여기에 보입니다.</p></div>`;
+    $('#ref [data-ref-close]').addEventListener('click', closeRef);
+    return;
+  }
   const d = S.data[step.id];
   const mk = markList(items);
   const laterStep = step.part === 'request' ? STEPS[S.cur + 2] : null;
