@@ -353,8 +353,8 @@ details.raw > summary { font-size: 12px; }
 .bwin .addr { flex: 1; min-width: 0; background: #fff; border: 1px solid #d0d7de; border-radius: 999px; padding: 2px 12px; font-size: 12px; color: #424a53;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 실제 화면을 60%로 줄여 스크린숏처럼 보여 준다 */
-.bwin .shot-wrap { height: 168px; overflow: hidden; background: #fff; }
-.bwin .shot { display: block; width: calc(100% / .6); height: calc(168px / .6); border: 0; background: #fff; transform: scale(.6); transform-origin: 0 0; }
+.bwin .shot-wrap { height: 190px; overflow: hidden; background: #fff; }
+.bwin .shot { display: block; width: calc(100% / .6); height: calc(190px / .6); border: 0; background: #fff; transform: scale(.6); transform-origin: 0 0; }
 .bwin .shot-cap { font-size: 12px; color: #57606a; padding: 6px 10px; border-top: 1px solid #eaeef2; background: #fff; overflow-wrap: anywhere; }
 .bwin .mark-key { display: inline-block; width: 12px; height: 12px; border: 2px solid #f59e0b; border-radius: 3px; vertical-align: -2px; margin-right: 6px; }
 .bwin .blank { padding: 18px 14px; font-size: 13px; color: #57606a; background: #fff; line-height: 1.6; overflow-wrap: anywhere; }
@@ -363,3 +363,7 @@ details.raw > summary { font-size: 12px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .bwin .spin { animation: none; } }
 .intro .scenario-line { color: var(--fg); border-left: 4px solid #f59e0b; padding: 6px 12px; background: var(--soft); border-radius: 0 8px 8px 0; }
+/* 링크에 마우스를 올렸을 때 브라우저 아래에 뜨는 주소 표시줄처럼, 누르면 어디로 가는지 보여 준다 */
+.bwin .status-bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 8px 12px; background: #1f2328; color: #fff; font-size: 12px; }
+.bwin .status-bar span { color: #c9d1d9; font-weight: 600; }
+.bwin .status-bar code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13.5px; color: #ffd27a; overflow-wrap: anywhere; }

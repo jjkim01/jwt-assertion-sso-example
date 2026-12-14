@@ -20,7 +20,10 @@ record Exchange(String actor, String method, String url, List<Header> requestHea
 	 */
 	private static final List<String> SHOWN_HEADERS = List.of("Location", "Set-Cookie", "Content-Type");
 
-	private static final int HTML_LIMIT = 1200;
+	/**
+	 * 사용자 시점 미리보기가 받은 화면을 그대로 그리므로 보통 크기의 화면은 자르지 않는다. 기록이 메모리에만 있어 아주 큰 화면만 자른다.
+	 */
+	private static final int HTML_LIMIT = 20_000;
 
 	static Exchange of(String actor, String method, URI uri, List<Header> requestHeaders, String requestBody,
 			int status, HttpHeaders responseHeaders, String responseBody) {
@@ -34,7 +37,7 @@ record Exchange(String actor, String method, String url, List<Header> requestHea
 	}
 
 	/**
-	 * HTML 화면은 길어 앞부분만 둔다. JSON과 문구는 그대로 둔다.
+	 * 아주 긴 HTML 화면은 앞부분만 둔다. JSON과 문구는 그대로 둔다.
 	 */
 	private static String abbreviate(String body, String contentType) {
 		if (body == null) {

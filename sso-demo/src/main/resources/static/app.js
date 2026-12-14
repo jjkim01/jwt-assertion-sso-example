@@ -857,6 +857,14 @@ function sceneView(id) {
   return { url: last.url, redirect: loc ? new URL(loc, last.url).href : null };
 }
 
+/* 표시된 곳이 링크면 그 주소. 브라우저가 링크에 마우스를 올릴 때 아래에 보여 주는 주소와 같다 */
+function linkTarget(v, scene) {
+  if (v.opened) return v.opened;
+  if (!v.html || !scene.mark) return null;
+  const a = new DOMParser().parseFromString(v.html, 'text/html').querySelector(scene.mark);
+  return a?.getAttribute('href') && a.tagName === 'A' ? new URL(a.getAttribute('href'), v.url).href : null;
+}
+
 /* 미리보기 속 표시된 곳을 눌러 다음으로 갈 수 있는지. 아직 보내지 않은 다음 요청이 그 클릭에 해당할 때만 된다 */
 function scenePressable(id) {
   const scene = SCENES[id];
@@ -883,6 +891,13 @@ function wireScenes() {
       };
       doc.addEventListener('click', handle, true);
       doc.addEventListener('submit', handle, true);
+      // 누를 곳이 미리보기 가운데에 오도록 스크롤한다
+      // scrollIntoView는 iframe을 감싼 상자까지 스크롤하므로, iframe 문서의 스크롤 위치만 직접 옮긴다
+      const target = SCENES[id].mark && doc.querySelector(SCENES[id].mark);
+      if (target && doc.scrollingElement) {
+        const top = target.getBoundingClientRect().top + doc.scrollingElement.scrollTop;
+        doc.scrollingElement.scrollTop = Math.max(0, top - frame.clientHeight / 2);
+      }
     };
     frame.addEventListener('load', wire);
     if (frame.contentDocument?.readyState === 'complete') wire();
@@ -903,7 +918,8 @@ function sceneHtml(id) {
     const pressable = scenePressable(id);
     const cursor = `<style>* { cursor: default !important; }${pressable ? `${scene.mark} { cursor: pointer !important; }` : ''}</style>`;
     view = `<div class="shot-wrap"><iframe class="shot" sandbox="allow-same-origin" tabindex="-1" title="사용자 브라우저에 보이는 화면" data-scene="${id}" srcdoc="${esc(v.html + style + cursor)}"></iframe></div>
-      ${scene.mark && scene.caption ? `<div class="shot-cap"><span class="mark-key"></span>${esc(pressable ? scene.press : scene.caption)}${v.opened ? ` → ${esc(v.opened)}` : ''}</div>` : ''}`;
+      ${scene.mark && scene.caption ? `<div class="shot-cap"><span class="mark-key"></span>${esc(pressable ? scene.press : scene.caption)}</div>` : ''}
+      ${linkTarget(v, scene) ? `<div class="status-bar"><span>${v.opened ? '누른 버튼이 연 주소' : '누르면 이동할 주소'}</span><code>${esc(linkTarget(v, scene))}</code></div>` : ''}`;
   } else if (v.failed) {
     view = `<div class="blank bad">${esc(v.text || '요청이 거절되었습니다.')}</div>`;
   } else if (v.wait) {
