@@ -27,6 +27,20 @@ const CLAIM_MEANINGS = {
   nonce: '1회용 값', name: '이름', auth_time: '로그인한 시각', azp: '받는 클라이언트', sid: '로그인 세션 ID', company: '회사',
   kid: '서명 키 ID', alg: '서명 알고리즘', typ: '형식', scope: '허용 범위', client_id: '클라이언트 ID',
 };
+/* 파라미터를 정한 곳. 표준이 정한 값과 이 예제가 직접 정한 값을 구분해 보인다 */
+const PARAM_SOURCES = {
+  oauth: { label: 'OAuth 2.0', tip: 'OAuth 2.0 표준(RFC 6749)이 정한 파라미터. 다른 서비스에 권한을 넘겨주는 표준 흐름이다.' },
+  oidc: { label: 'OIDC', tip: 'OpenID Connect 표준이 정한 파라미터. OAuth 2.0 위에 "누가 로그인했는가"를 알려 주는 ID 토큰을 더한다.' },
+  pkce: { label: 'PKCE', tip: 'PKCE 표준(RFC 7636)이 정한 파라미터. 인가 코드를 가로채도 토큰으로 못 바꾸게 한다.' },
+  own: { label: '이 예제', tip: '표준이 아니라 이 예제의 JWT Assertion 진입 흐름이 직접 정한 파라미터.' },
+};
+const paramSource = (k, oauthPath) => {
+  if (!oauthPath) return 'own';
+  if (k === 'nonce') return 'oidc';
+  if (k.startsWith('code_challenge')) return 'pkce';
+  return 'oauth';
+};
+
 /* 브라우저가 지나가는 주소의 쿼리 파라미터 뜻 */
 const PARAM_MEANINGS = {
   company: '시작한 회사', nonce: '1회용 값. 쿠키와 맞춰 본다', ticket: '1회용 진입 티켓',
@@ -942,10 +956,17 @@ function urlPartsHtml(url, title) {
   const u = new URL(url);
   const params = [...u.searchParams];
   if (!params.length) return '';
+  // books-sso의 /oauth2/ 아래 주소와 그 응답을 받는 books-service 주소는 표준 OAuth 2.0과 OIDC 흐름이다
+  const oauthPath = u.pathname.startsWith('/oauth2/') || u.pathname.startsWith('/login/oauth2/');
   // 같은 nonce라도 OIDC 인가 요청의 nonce는 쿠키가 아니라 ID 토큰과 맞춰 보는 값이다
-  const meaning = (k) => (k === 'nonce' && u.pathname.startsWith('/oauth2/') ? 'ID 토큰에 그대로 돌아와야 하는 1회용 값' : PARAM_MEANINGS[k] || '');
-  const rows = params.map(([k, val]) => `<tr><th class="mono">${esc(k)}</th><td class="mono">${esc(val)}</td><td>${esc(meaning(k))}</td></tr>`).join('');
-  return `<details class="url-parts" open><summary>${esc(title)} <span class="muted">· GET ${esc(u.host + u.pathname)} · 파라미터 ${params.length}개</span></summary>
+  const meaning = (k) => (k === 'nonce' && oauthPath ? 'ID 토큰에 그대로 돌아와야 하는 1회용 값' : PARAM_MEANINGS[k] || '');
+  const tag = (k) => { const src = PARAM_SOURCES[paramSource(k, oauthPath)]; return `<span class="tip src-tag" tabindex="0" data-tip="${esc(src.tip)}">${esc(src.label)}</span>`; };
+  const rows = params.map(([k, val]) => `<tr><th class="mono">${esc(k)}</th><td class="mono">${esc(val)}</td><td>${esc(meaning(k))}</td><td class="src">${tag(k)}</td></tr>`).join('');
+  const kind = !oauthPath ? '이 예제가 정한 파라미터'
+    : u.pathname.endsWith('/authorize') ? 'OIDC 인가 요청 · OAuth 2.0과 OIDC 표준이 정한 파라미터'
+      : 'OAuth 2.0 인가 응답 · 표준이 정한 파라미터';
+  return `<details class="url-parts" open><summary>${esc(title)} <span class="muted">· ${esc(kind)}</span></summary>
+    <p class="muted url-line">GET ${esc(u.host + u.pathname)} · 파라미터 ${params.length}개</p>
     <table>${rows}</table><p class="muted">사용자에게는 주소창이 잠깐 바뀌는 것으로만 보이는 값입니다.</p></details>`;
 }
 

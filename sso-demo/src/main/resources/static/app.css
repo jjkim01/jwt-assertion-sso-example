@@ -376,6 +376,10 @@ details.raw > summary { font-size: 12px; }
 .url-parts summary { cursor: pointer; font-weight: 700; }
 .url-parts table { width: 100%; border-collapse: collapse; margin-top: 8px; table-layout: fixed; }
 .url-parts th, .url-parts td { text-align: left; vertical-align: top; padding: 5px 8px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
-.url-parts th { width: 26%; font-weight: 600; }
-.url-parts td.mono { width: 40%; color: var(--muted); }
+.url-parts th { width: 24%; font-weight: 600; }
+.url-parts td.mono { width: 34%; color: var(--muted); }
+.url-parts td.src { width: 76px; text-align: right; }
+.url-parts .url-line { margin: 4px 0 0; }
+.src-tag { display: inline-block; font-size: 11px; font-weight: 700; border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; white-space: nowrap; text-decoration: none; }
 .url-parts p { margin: 6px 0 0; font-size: 12px; }
+.src-tag.tip { border-bottom: 1px solid var(--line); }
