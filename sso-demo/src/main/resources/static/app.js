@@ -810,7 +810,7 @@ function attacksHtml(id) {
  */
 const SCENES = {
   login: { act: '포털 로그인 화면에서 사번과 비밀번호를 넣고 로그인합니다. 로그인하면 포털 첫 화면에 "전자책 바로가기" 버튼이 보입니다.',
-    mark: 'a[href*="/sso/start"]', caption: '다음 단계에서 사용자가 누를 버튼', press: '이 버튼을 누르면 다음 단계로 갑니다' },
+    mark: 'a[href*="/sso/start"]', caption: '다음 단계에서 사용자가 누를 버튼', press: true },
   start: { act: '"전자책 바로가기"를 누릅니다. 이 버튼은 포털 안의 페이지가 아니라 전자책 회사의 출입 관리 서버(books-sso) 주소로 연결됩니다. 회사가 전자책 서비스와 계약할 때 받아 둔 주소입니다.',
     show: 'login', mark: 'a[href*="/sso/start"]', caption: '누른 버튼' },
   issue: { act: '사용자는 아무것도 누르지 않습니다. 브라우저가 응답을 따라 포털로 자동 이동합니다.' },
@@ -825,7 +825,7 @@ const SCENES = {
   home: { act: '전자책 서비스의 "내 서재"가 보입니다. "전자책 바로가기"를 누른 뒤로 사용자가 따로 한 일은 없습니다.',
     actRedirect: '처음 온 사용자라 "내 서재" 대신 약관 동의 화면으로 넘어갑니다. 바로가기를 누른 뒤로 사용자가 따로 한 일은 없습니다.' },
   consent: { act: '약관 동의 화면에서 필수 약관에 체크하고 "동의하고 시작하기"를 누릅니다. 그러면 "내 서재"가 보입니다.',
-    mark: 'input[name="terms"], button[type="submit"]', caption: '사용자가 체크하고 누른 곳', press: '체크 상자나 버튼을 누르면 필수 약관에 동의하고 계속합니다' },
+    mark: 'input[name="terms"], button[type="submit"]', caption: '사용자가 체크하고 누르는 곳', press: true },
 };
 
 const isHtml = (ex) => ex && ex.status === 200 && (resHeaders(ex, 'Content-Type')[0] || '').includes('text/html') && ex.responseBody;
@@ -913,12 +913,14 @@ function sceneHtml(id) {
     : redirected ? scene.actRedirect : scene.act;
   let view;
   if (v.html) {
-    const style = scene.mark ? `<style>${scene.mark} { outline: 3px solid #f59e0b; outline-offset: 3px; border-radius: 4px; }</style>` : '';
+    // 표시 색은 아래 "다음" 버튼과 같은 색으로 해, 둘이 같은 동작이라는 것을 보이게 한다
+    const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+    const style = scene.mark ? `<style>${scene.mark} { outline: 3px solid ${accent}; outline-offset: 3px; border-radius: 4px; }</style>` : '';
     // 스크립트는 막고(allow-scripts 없음) 같은 출처만 허용해, 이 화면이 iframe 안의 클릭을 받아 처리할 수 있게 한다
     const pressable = scenePressable(id);
     const cursor = `<style>* { cursor: default !important; }${pressable ? `${scene.mark} { cursor: pointer !important; }` : ''}</style>`;
     view = `<div class="shot-wrap"><iframe class="shot" sandbox="allow-same-origin" tabindex="-1" title="사용자 브라우저에 보이는 화면" data-scene="${id}" srcdoc="${esc(v.html + style + cursor)}"></iframe></div>
-      ${scene.mark && scene.caption ? `<div class="shot-cap"><span class="mark-key"></span>${esc(pressable ? scene.press : scene.caption)}</div>` : ''}
+      ${scene.mark && scene.caption ? `<div class="shot-cap"><span class="mark-key"></span>${esc(scene.caption)}</div>` : ''}
       ${linkTarget(v, scene) ? `<div class="status-bar"><span>${v.opened ? '누른 버튼이 연 주소' : '누르면 이동할 주소'}</span><code>${esc(linkTarget(v, scene))}</code></div>` : ''}`;
   } else if (v.failed) {
     view = `<div class="blank bad">${esc(v.text || '요청이 거절되었습니다.')}</div>`;

@@ -356,7 +356,7 @@ details.raw > summary { font-size: 12px; }
 .bwin .shot-wrap { height: 190px; overflow: hidden; background: #fff; }
 .bwin .shot { display: block; width: calc(100% / .6); height: calc(190px / .6); border: 0; background: #fff; transform: scale(.6); transform-origin: 0 0; }
 .bwin .shot-cap { font-size: 12px; color: #57606a; padding: 6px 10px; border-top: 1px solid #eaeef2; background: #fff; overflow-wrap: anywhere; }
-.bwin .mark-key { display: inline-block; width: 12px; height: 12px; border: 2px solid #f59e0b; border-radius: 3px; vertical-align: -2px; margin-right: 6px; }
+.bwin .mark-key { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--accent); border-radius: 3px; vertical-align: -2px; margin-right: 6px; }
 .bwin .blank { padding: 18px 14px; font-size: 13px; color: #57606a; background: #fff; line-height: 1.6; overflow-wrap: anywhere; }
 .bwin .blank.bad { color: #cf222e; }
 .bwin .spin { display: inline-block; width: 11px; height: 11px; border: 2px solid #c9ced6; border-top-color: #57606a; border-radius: 50%; margin-right: 8px; vertical-align: -1px; animation: spin 1s linear infinite; }
