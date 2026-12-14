@@ -124,6 +124,7 @@ body:not(.stepping) .ref { display: none; }
 .fail-box b { color: inherit; }
 .fail-box .again { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .timer { margin: -6px 0 16px; font-size: 14px; color: var(--warn); font-variant-numeric: tabular-nums; }
+.timer-note { display: block; margin-top: 4px; font-size: 13px; color: var(--muted); }
 .timer.over { color: var(--bad); font-weight: 700; }
 .checks .term { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 15px; }
 .checks .tag { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; white-space: nowrap; }

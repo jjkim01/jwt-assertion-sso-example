@@ -1093,8 +1093,9 @@ function startTimer() {
   const tick = () => {
     const left = TICKET_SEC - Math.floor((Date.now() - ticketIssuedAt()) / 1000);
     el.classList.toggle('over', left <= 0);
-    el.textContent = left > 0
-      ? `진입 주소 남은 시간 ${mmss(left)} · 6단계(진입 주소 열기)까지 가야 합니다. 실제 서비스는 60초 정도로 짧게 두어 새어 나간 주소가 쓰일 틈을 줄이고, 이 시연은 설명을 읽을 수 있게 ${TICKET_SEC / 60}분으로 늘려 두었습니다.`
+    el.innerHTML = left > 0
+      ? `<b>진입 주소 남은 시간 ${mmss(left)}</b> · 6단계(진입 주소 열기)까지 가야 합니다.
+        <span class="timer-note">실제 서비스는 60초 정도로 짧게 두어 새어 나간 주소가 쓰일 틈을 줄입니다.<br>이 시연은 설명을 읽을 수 있게 ${TICKET_SEC / 60}분으로 늘려 두었습니다.</span>`
       : '진입 주소가 만료됐습니다. 이대로 6단계로 가면 거절되는 것을 볼 수 있습니다.';
     if (left <= 0) clearInterval(timerId);
   };
