@@ -42,16 +42,32 @@ sequenceDiagram
   participant P as IdP<br/>company-portal
   participant S as Identity Broker<br/>books-sso
   participant B as 서비스<br/>books-service
-  U->>S: 1. 바로가기 클릭 (/sso/start)
-  S-->>U: 2. nonce를 브라우저에 심고 company-portal로 보냄
+  U->>P: 1. 포털 로그인
+  rect rgba(31, 95, 214, 0.08)
+  Note over U,B: 1부 · 회사가 직원을 보증 (JWT Assertion, 직접 구현)
+  U->>S: 2. 바로가기 클릭 (/sso/start)
+  S-->>U: 2. nonce를 쿠키에 심고 company-portal로 보냄
   U->>P: 3. nonce를 들고 company-portal의 /sso/issue로 이동
   P->>S: 4. 서명한 JWT를 /sso/assertion으로 전송 (서버 간)
-  S-->>P: 5. 1회용 진입 주소 응답
-  P-->>U: 6. 진입 주소로 이동
-  U->>S: 7. 진입 주소 열기 (브라우저의 nonce와 대조)
-  S-->>U: 8. 로그인 후 books-service로 보냄
-  B->>S: 9. 표준 OIDC 로그인 (화면 없이 완료)
+  S-->>P: 4. 1회용 진입 주소 응답
+  P-->>U: 5. 진입 주소로 보냄
+  U->>S: 6. 진입 주소 열기 (쿠키의 nonce와 JWT의 nonce 대조)
+  S-->>U: 6. books-sso에 로그인하고 books-service로 보냄
+  end
+  rect rgba(11, 122, 111, 0.08)
+  Note over U,B: 2부 · 전자책 서비스에 로그인 (표준 OIDC, Spring 기능)
+  U->>B: 7. 로그인 시작
+  B-->>U: 7. state, nonce, PKCE 값을 담아 books-sso로 보냄
+  U->>S: 8. 인가 요청 (이미 로그인되어 화면 없이 인가 코드 발급)
+  S-->>U: 8. 인가 코드를 담아 books-service로 보냄
+  U->>B: 9. 인가 코드 전달
+  B->>S: 10. 인가 코드를 토큰으로 교환 (서버 간)
+  B-->>U: 11. 세션 쿠키 발급
+  end
+  U->>B: 12. 서비스 첫 화면 (처음 온 직원은 13. 약관 동의)
 ```
+
+번호는 [시연 화면](#시연-화면)의 단계 번호와 같습니다. 같은 번호의 두 화살표는 한 단계의 요청과 응답입니다.
 
 `company-portal`이 `/sso/assertion`으로 보내는 JWT는 아래와 같습니다.
 
@@ -119,7 +135,9 @@ docker compose up -d --build
 
 http://demo.localhost:8000 을 열고 직원을 고르면 그 직원으로 포털에 로그인하며 시작합니다. 이후로는 "다음"을 누를 때마다 실제 요청이 하나씩 오가고, 왼쪽 단계 목록에 현재 위치가 표시됩니다. "JWT 전달"과 "진입 주소" 단계에서는 공격(재전송, 서명 없는 JWT, 다른 회사 키, 다른 서비스용 JWT, 만료, 등록되지 않은 발급자, 로그인 CSRF, 진입 주소 재사용)을 직접 보내 어느 검증에서 막히는지 볼 수 있습니다.
 
-시연 화면 없이 브라우저로 직접 들어가 보려면 http://company-a.localhost:8081 에서 `E1024` / `password`로 로그인하고 "전자책 바로가기"를 누릅니다. 처음 들어온 직원에게는 약관 동의 화면이 나옵니다. 테스트 직원은 포털 첫 화면에 표시되고, company-b 포털(http://company-b.localhost:8082)도 같은 방법으로 들어갑니다.
+처음 보는 용어에는 점선 밑줄이 있어 마우스를 올리거나 누르면 뜻이 보이고, 오른쪽 근거 데이터의 상태 코드, 헤더, JWT 클레임 옆에도 짧은 뜻이 붙어 있습니다. 약관 동의는 직원마다 처음 한 번만 나오므로, 다시 보려면 로그인을 마친 화면에서 "동의를 철회하고 약관 동의부터 다시 보기"를 누릅니다.
+
+시연 화면 없이 브라우저로 직접 들어가 보려면 http://company-a.localhost:8081 에서 `E1024` / `password`로 로그인하고 "전자책 바로가기"를 누릅니다. 처음 들어온 직원에게는 약관 동의 화면이 나오고, 서비스 첫 화면의 "동의 철회"로 동의를 거둘 수 있습니다. 테스트 직원은 포털 첫 화면에 표시되고, company-b 포털(http://company-b.localhost:8082)도 같은 방법으로 들어갑니다.
 
 ### 종료
 
