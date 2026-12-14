@@ -8,7 +8,7 @@ const HOSTS = {
   'company-a.localhost:8081': 'company-a 포털', 'company-b.localhost:8082': 'company-b 포털',
 };
 const ACTORS = {
-  browser: '직원 브라우저', 'company-a': 'company-a 포털 서버', 'company-b': 'company-b 포털 서버',
+  browser: '사용자 브라우저', 'company-a': 'company-a 포털 서버', 'company-b': 'company-b 포털 서버',
   'books-service': 'books-service 서버', attacker: '공격자 서버', 'attacker-browser': '공격자 브라우저',
 };
 const SERVER_ACTORS = new Set(['company-a', 'company-b', 'books-service', 'attacker']);
@@ -36,9 +36,9 @@ const CHECK_NAMES = {
 /* key: 이 단계에서 일어나는 일을 한 문장으로. 단계 화면에서 제목 바로 아래에 크게 보인다. why: 그렇게 하는 이유 */
 const STEPS = [
   { id: 'login', group: '준비', title: '포털 로그인', route: '브라우저 → {portal}', user: true,
-    key: '직원이 회사 포털에 로그인합니다.',
-    why: '포털이 직원을 알아야 JWT에 서명해 보증할 수 있습니다. 이 로그인 하나로 바깥 서비스까지 들어가는 것이 목표입니다.' },
-  { id: 'start', group: '1부 · 회사가 직원을 보증 (JWT Assertion)', title: '전자책 바로가기 클릭', route: '브라우저 → books-sso', user: true,
+    key: '사용자가 회사 포털에 로그인합니다.',
+    why: '포털이 사용자를 알아야 JWT에 서명해 보증할 수 있습니다. 이 로그인 하나로 바깥 서비스까지 들어가는 것이 목표입니다.' },
+  { id: 'start', group: '1부 · 회사가 사용자를 보증 (JWT Assertion)', title: '전자책 바로가기 클릭', route: '브라우저 → books-sso', user: true,
     key: '"전자책 바로가기"는 books-sso 주소로 연결됩니다. books-sso는 1회용 nonce를 만들어 두 곳에 똑같이 넣습니다.',
     why: '두 곳에 같은 값을 두면, 나중에 진입 주소를 연 브라우저가 이 흐름을 시작한 그 브라우저인지 맞춰 볼 수 있습니다(6단계).' },
   { id: 'issue', title: 'nonce 들고 포털로', route: '브라우저 → {portal}', part: 'request',
@@ -57,7 +57,7 @@ const STEPS = [
     key: 'books-service가 books-sso에 "이 사람 누구인가요?"를 묻기 시작합니다.',
     why: 'books-sso에 로그인된 것과 books-service에 로그인된 것은 다릅니다. 세션은 서버마다 따로라, books-service는 표준 OIDC로 books-sso에 물어 자기 세션을 만듭니다.' },
   { id: 'authorize', title: '인가 요청', route: '브라우저 → books-sso',
-    key: 'books-sso는 이미 로그인된 직원에게 바로 인가 코드를 줍니다.',
+    key: 'books-sso는 이미 로그인된 사용자에게 바로 인가 코드를 줍니다.',
     why: 'books-sso 세션이 이미 있어 비밀번호를 다시 묻지 않습니다. 이것이 한 번 로그인으로 여러 서비스에 들어가는 SSO입니다.' },
   { id: 'callback', title: '인가 코드 전달', route: '브라우저 → books-service', part: 'request',
     key: '브라우저가 인가 코드를 books-service에 넘깁니다.',
@@ -69,11 +69,11 @@ const STEPS = [
     key: '로그인이 끝났습니다. 브라우저에는 세션 쿠키만 남습니다.',
     why: '토큰은 서버 세션에만 두고 브라우저에는 세션 ID만 줍니다. 브라우저에서 돌아가는 스크립트가 토큰을 훔칠 수 없습니다.' },
   { id: 'home', group: '서비스 이용', title: '서비스 첫 화면', route: '브라우저 → books-service',
-    key: '로그인한 직원으로 서비스 첫 화면을 엽니다.',
-    why: '이제부터는 세션 쿠키만으로 로그인 상태가 이어집니다. 다시 들어온 직원은 바로 이 화면을 봅니다.' },
+    key: '로그인한 사용자로 서비스 첫 화면을 엽니다.',
+    why: '이제부터는 세션 쿠키만으로 로그인 상태가 이어집니다. 다시 들어온 사용자는 바로 이 화면을 봅니다.' },
   { id: 'consent', title: '약관 동의 (처음 한 번)', route: '브라우저 → books-service', user: true,
-    key: '처음 온 직원에게 개인정보 처리 동의를 직접 받습니다.',
-    why: '회사는 직원이 누구인지 보증할 수 있지만, 전자책 회사가 개인정보를 처리하는 데 대한 동의는 본인만 할 수 있습니다.' },
+    key: '처음 온 사용자에게 개인정보 처리 동의를 직접 받습니다.',
+    why: '회사는 사용자가 누구인지 보증할 수 있지만, 전자책 회사가 개인정보를 처리하는 데 대한 동의는 본인만 할 수 있습니다.' },
 ];
 const INDEX = Object.fromEntries(STEPS.map((s, i) => [s.id, i]));
 
@@ -94,23 +94,23 @@ const ATTACKS = {
     intro: '포털이 보낸 위 JWT를 바탕으로 값을 하나만 바꿔 books-sso에 직접 보냅니다. 바꾼 값 말고는 정상이 되도록 jti와 시각은 새로 넣습니다. 서명이 필요한 경우 시연 서비스가 포털의 서명 키 파일을 읽어 서명합니다(포털이 잘못 만든 JWT를 흉내 냅니다).',
     list: [
       { kind: 'unknown-issuer', title: '등록되지 않은 발급자', what: 'iss를 계약하지 않은 회사로 바꿉니다.', harm: '계약하지 않은 곳이 자기 키로 JWT를 만들어 들어옵니다.', expect: 'unregistered_issuer' },
-      { kind: 'alg-none', title: '서명 없는 JWT (alg: none)', what: '헤더를 none으로 바꾸고 서명을 뺍니다.', harm: '키가 없어도 아무나 JWT를 만들어 어떤 직원으로든 로그인합니다.', expect: 'invalid_signature' },
-      { kind: 'other-company-key', title: '다른 회사 키로 서명', what: 'iss는 그대로 두고 다른 회사의 키로 서명합니다(다른 회사 행세).', harm: '한 회사가 다른 회사 직원인 척하며 그 회사 계정으로 로그인합니다.', expect: 'invalid_signature' },
+      { kind: 'alg-none', title: '서명 없는 JWT (alg: none)', what: '헤더를 none으로 바꾸고 서명을 뺍니다.', harm: '키가 없어도 아무나 JWT를 만들어 어떤 사용자로든 로그인합니다.', expect: 'invalid_signature' },
+      { kind: 'other-company-key', title: '다른 회사 키로 서명', what: 'iss는 그대로 두고 다른 회사의 키로 서명합니다(다른 회사 행세).', harm: '한 회사가 다른 회사 사용자인 척하며 그 회사 계정으로 로그인합니다.', expect: 'invalid_signature' },
       { kind: 'wrong-audience', title: '다른 서비스용 JWT', what: 'aud를 다른 서비스 주소로 바꿉니다.', harm: '다른 서비스에 보낸 JWT를 가져와 이 서비스에 로그인합니다.', expect: 'wrong_audience' },
       { kind: 'expired', title: '만료된 JWT', what: 'exp를 2분 전으로 바꿉니다.', harm: '오래전에 새어 나간 JWT도 언제까지나 쓸 수 있습니다.', expect: 'expired' },
-      { kind: 'replay', title: '같은 JWT 다시 보내기', what: '가로챈 JWT를 그대로 다시 보냅니다.', harm: 'JWT를 한 번 가로챈 사람이 그 직원으로 몇 번이고 로그인합니다.', expect: 'replayed' },
+      { kind: 'replay', title: '같은 JWT 다시 보내기', what: '가로챈 JWT를 그대로 다시 보냅니다.', harm: 'JWT를 한 번 가로챈 사람이 그 사용자로 몇 번이고 로그인합니다.', expect: 'replayed' },
     ],
   },
   toEntry: {
-    intro: '로그인 CSRF: 공격자가 자기 계정으로 받은 진입 주소를 직원이 열게 하면(링크, 이미지 태그 등) 직원 브라우저가 공격자 계정으로 로그인될 수 있습니다. 공격자는 직원이 그 계정에서 하는 일을 보게 됩니다.',
+    intro: '로그인 CSRF: 공격자가 자기 계정으로 받은 진입 주소를 사용자가 열게 하면(링크, 이미지 태그 등) 사용자 브라우저가 공격자 계정으로 로그인될 수 있습니다. 공격자는 사용자가 그 계정에서 하는 일을 보게 됩니다.',
     list: [
-      { kind: 'login-csrf', title: '공격자의 진입 주소를 이 브라우저에서 열기', what: '공격자(company-a의 다른 직원)가 흐름을 시작해 진입 주소를 얻고, 그 주소를 이 직원의 브라우저가 엽니다. 진행 중인 흐름이 깨지지 않게 이 브라우저의 쿠키 복사본으로 엽니다.', harm: '직원이 공격자 계정에 로그인된 줄 모르고 쓰고, 공격자는 그 계정에 남은 기록을 봅니다.', status: 403, check: 'nonce 확인' },
+      { kind: 'login-csrf', title: '공격자의 진입 주소를 이 브라우저에서 열기', what: '공격자(company-a의 다른 사용자)가 흐름을 시작해 진입 주소를 얻고, 그 주소를 이 사용자의 브라우저가 엽니다. 진행 중인 흐름이 깨지지 않게 이 브라우저의 쿠키 복사본으로 엽니다.', harm: '사용자가 공격자 계정에 로그인된 줄 모르고 쓰고, 공격자는 그 계정에 남은 기록을 봅니다.', status: 403, check: 'nonce 확인' },
     ],
   },
   enter: {
     intro: '진입 주소가 브라우저 기록, 로그, 공유한 화면에 남아도 다시 쓸 수 없는지 봅니다.',
     list: [
-      { kind: 'reuse-entry', title: '같은 진입 주소 다시 열기', what: '방금 연 진입 주소를 한 번 더 엽니다.', harm: '방문 기록이나 화면 공유에 남은 진입 주소로 다른 사람이 그 직원으로 로그인합니다.', status: 400, check: '1회용 ticket 확인' },
+      { kind: 'reuse-entry', title: '같은 진입 주소 다시 열기', what: '방금 연 진입 주소를 한 번 더 엽니다.', harm: '방문 기록이나 화면 공유에 남은 진입 주소로 다른 사람이 그 사용자로 로그인합니다.', status: 400, check: '1회용 ticket 확인' },
     ],
   },
 };
@@ -151,7 +151,7 @@ async function api(method, path) {
 const GLOSSARY = {
   'SSO': '한 번 로그인하면 다른 서비스에도 다시 로그인하지 않고 들어가는 방식(Single Sign-On).',
   'JWT': '서명된 JSON 토큰. 내용(클레임)은 누구나 읽을 수 있지만, 서명 덕분에 한 글자라도 고치면 검증에서 걸린다.',
-  'JWT Assertion': '"이 사람은 우리 직원 E1024입니다"처럼 신원을 보증하는 JWT. 이 예제에서는 회사 포털이 서명해 books-sso에 보낸다.',
+  'JWT Assertion': '"이 사람은 우리 사용자 E1024입니다"처럼 신원을 보증하는 JWT. 이 예제에서는 회사 포털이 서명해 books-sso에 보낸다.',
   'nonce': '한 번만 쓰는 무작위 값. 앞뒤 요청이 같은 흐름에 속하는지 맞춰 볼 때 쓴다.',
   'SSO_NONCE': 'books-sso가 2단계에서 브라우저에 심는 nonce 쿠키. 5분 동안, 진입 주소(/sso/enter)를 열 때만 실린다.',
   'iss': '발급자(issuer). JWT를 만든 쪽을 가리키는 이름이다. 접속 주소가 아니라 식별용 이름이라 실제 포털 주소(company-a.localhost:8081)와 달라도 된다.',
@@ -297,7 +297,7 @@ async function begin(portal, employee) {
   render(true);
 }
 
-/* 로그인을 마친 직원의 동의를 전자책 서비스에서 철회하고, 같은 직원으로 다시 시작해 약관 동의 단계를 보여 준다 */
+/* 로그인을 마친 사용자의 동의를 전자책 서비스에서 철회하고, 같은 사용자로 다시 시작해 약관 동의 단계를 보여 준다 */
 async function withdrawAndBegin() {
   if (S.busy) return;
   S.busy = true; S.error = null; render();
@@ -385,12 +385,12 @@ function renderSide() {
   let html = '';
   if (S.run) {
     const status = S.state === 'finished' ? '로그인 완료' : S.state === 'failed' ? '거절되어 멈춤' : `진행 중 · ${S.cur + 1} / ${STEPS.length}단계`;
-    // 좁은 화면에서는 위 머리글이 스크롤로 사라지므로, 위에 붙는 단계 띠에도 직원 선택으로 가는 버튼을 둔다
+    // 좁은 화면에서는 위 머리글이 스크롤로 사라지므로, 위에 붙는 단계 띠에도 사용자 선택으로 가는 버튼을 둔다
     html += `<div class="who-run"><b>${esc(S.run.portal)} · ${esc(S.run.employee.id)} ${esc(S.run.employee.name)}</b><br>${status}
       <button type="button" class="rail-toggle" data-rail aria-expanded="${document.body.classList.contains('rail-open')}">${document.body.classList.contains('rail-open') ? '닫기' : '전체 단계'}</button>
-      <button type="button" class="home-mini" data-home title="처음 화면(직원 선택)으로 돌아갑니다">처음부터</button></div>`;
+      <button type="button" class="home-mini" data-home title="처음 화면(사용자 선택)으로 돌아갑니다">처음부터</button></div>`;
   } else {
-    html += `<div class="who-run"><b>직원을 고르면 시작합니다</b><br>아래 단계를 차례로 지나갑니다.
+    html += `<div class="who-run"><b>사용자를 고르면 시작합니다</b><br>아래 단계를 차례로 지나갑니다.
       <button type="button" class="rail-toggle" data-rail aria-expanded="${document.body.classList.contains('rail-open')}">${document.body.classList.contains('rail-open') ? '닫기' : '전체 단계'}</button></div>`;
   }
   let open = false;
@@ -406,9 +406,9 @@ function renderSide() {
     const clickable = !!d && i <= S.reached;
     html += `<li><button type="button" class="step-item ${cls}" data-i="${i}" ${clickable ? '' : 'disabled'} ${i === S.cur ? 'aria-current="step"' : ''}>
       <span class="num">${cls.includes('failed') ? '✕' : i + 1}</span>
-      <span><span class="t">${esc(s.title)}${s.s2s ? '<span class="tag-s2s">서버 간</span>' : ''}${s.user ? '<span class="tag-user">직원 행동</span>' : ''}</span><span class="w">${esc(label)}</span></span></button></li>`;
+      <span><span class="t">${esc(s.title)}${s.s2s ? '<span class="tag-s2s">서버 간</span>' : ''}${s.user ? '<span class="tag-user">사용자 행동</span>' : ''}</span><span class="w">${esc(label)}</span></span></button></li>`;
   });
-  html += '</ul><div class="side-legend"><span class="tag-user">직원 행동</span> 직원이 직접 입력하거나 누르는 단계입니다. 나머지는 브라우저가 알아서 이동합니다.<br><span class="tag-s2s">서버 간</span> 서버끼리 주고받아 브라우저에는 보이지 않는 요청입니다. 시연 서비스가 중계하며 기록합니다.</div>';
+  html += '</ul><div class="side-legend"><span class="tag-user">사용자 행동</span> 사용자가 직접 입력하거나 누르는 단계입니다. 나머지는 브라우저가 알아서 이동합니다.<br><span class="tag-s2s">서버 간</span> 서버끼리 주고받아 브라우저에는 보이지 않는 요청입니다. 시연 서비스가 중계하며 기록합니다.</div>';
   $('#side').innerHTML = html;
   $('#side').querySelectorAll('.step-item').forEach((b) => b.addEventListener('click', () => { closeRail(); go(Number(b.dataset.i)); }));
   $('#side [data-home]')?.addEventListener('click', () => { closeRail(); restart(); });
@@ -434,14 +434,14 @@ function bigPictureHtml() {
   const actor = (name, role) => `<div class="actor"><b>${name}</b><span>${role}</span></div>`;
   return `<figure class="big-picture" aria-label="전체 흐름 요약">
     <div class="actors">
-      ${actor('브라우저', '직원이 쓰는 브라우저. 서버들 사이를 오가며 주소와 쿠키를 나릅니다.')}
-      ${actor('회사 포털', '직원을 아는 곳. 직원이 맞다고 JWT에 서명해 보증합니다.')}
-      ${actor('books-sso', '전자책 회사의 출입 관리. 보증을 확인하고 직원을 로그인시킵니다.')}
+      ${actor('브라우저', '사용자가 쓰는 브라우저. 서버들 사이를 오가며 주소와 쿠키를 나릅니다.')}
+      ${actor('회사 포털', '사용자를 아는 곳. 사용자가 맞다고 JWT에 서명해 보증합니다.')}
+      ${actor('books-sso', '전자책 회사의 출입 관리. 보증을 확인하고 사용자를 로그인시킵니다.')}
       ${actor('books-service', '전자책 서비스. 회사가 아니라 books-sso에만 "누구인가"를 묻습니다.')}
     </div>
     <ol class="parts">
-      <li><div class="part-name">1부 · 회사가 직원을 보증 <small>JWT Assertion · 이 예제가 직접 구현 · 2~6단계</small></div>
-        <div class="lane"><span>회사 포털</span><i>서명한 JWT: "우리 직원 E1024입니다" →</i><span>books-sso</span></div>
+      <li><div class="part-name">1부 · 회사가 사용자를 보증 <small>JWT Assertion · 이 예제가 직접 구현 · 2~6단계</small></div>
+        <div class="lane"><span>회사 포털</span><i>서명한 JWT: "우리 사용자 E1024입니다" →</i><span>books-sso</span></div>
         <p>결과: books-sso에 로그인됩니다. 브라우저는 JWT를 보지 못하고, 1회용 진입 주소만 받습니다.</p></li>
       <li><div class="part-name">2부 · 전자책 서비스에 로그인 <small>OIDC · Spring 표준 기능 · 7~11단계</small></div>
         <div class="lane"><span>books-service</span><i>"이 사람 누구인가요?" ↔ ID 토큰</i><span>books-sso</span></div>
@@ -459,26 +459,26 @@ function renderStart() {
       if (p.error) { groups += `<div class="banner bad">${esc(p.code)} 포털에 연결하지 못했습니다: ${esc(p.error)}</div>`; return; }
       const cards = p.employees.map((e) => `<button type="button" class="emp" data-portal="${esc(p.code)}" data-emp="${esc(e.id)}" ${S.busy ? 'disabled' : ''}>
           <span class="nm">${esc(e.name)}</span>
-          <span class="mono">사번 ${esc(e.id)} · 비밀번호 ${esc(e.password)}</span><span class="go">이 직원으로 로그인 시작 →</span></button>`).join('');
+          <span class="mono">사번 ${esc(e.id)} · 비밀번호 ${esc(e.password)}</span><span class="go">이 사용자로 로그인 시작 →</span></button>`).join('');
       groups += `<section class="co-group co${i % 4}"><div class="co-head"><span class="co-name">${esc(p.code)}</span>
           <span class="co-desc">포털 ${esc(new URL(p.url).host)} · 이 회사의 키로 JWT를 서명합니다</span></div><div class="pick">${cards}</div></section>`;
     });
   }
-  // 바로 시작할 수 있도록 직원 선택을 위에 두고, 큰 그림과 참고 설명은 아래로 내린다
+  // 바로 시작할 수 있도록 사용자 선택을 위에 두고, 큰 그림과 참고 설명은 아래로 내린다
   $('#main').innerHTML = `<section class="intro">
     <h2>회사 포털에서 전자책 서비스로, 다시 로그인하지 않고 들어가기</h2>
-    <p class="scenario-line">직원이 직접 하는 일은 셋뿐입니다. <b>① 포털에 로그인</b> → <b>② "전자책 바로가기" 클릭</b> → <b>③ 처음 한 번 약관 동의</b>. 나머지는 브라우저가 알아서 이동하며 일어납니다.</p>
-    <p>직원을 고르면 그 직원으로 포털에 로그인하며 시작하고, 이후로는 <b>다음</b> 버튼을 누를 때마다 실제 요청을 하나씩 보냅니다.</p>
+    <p class="scenario-line">사용자가 직접 하는 일은 셋뿐입니다. <b>① 포털에 로그인</b> → <b>② "전자책 바로가기" 클릭</b> → <b>③ 처음 한 번 약관 동의</b>. 나머지는 브라우저가 알아서 이동하며 일어납니다.</p>
+    <p>사용자를 고르면 그 사용자로 포털에 로그인하며 시작하고, 이후로는 <b>다음</b> 버튼을 누를 때마다 실제 요청을 하나씩 보냅니다.</p>
     ${S.error ? `<div class="banner bad">${esc(S.error)}</div>` : ''}
     ${S.portalError ? `<div class="banner bad">포털 목록을 받지 못했습니다: ${esc(S.portalError)} <button class="btn" id="retry">다시 시도</button></div>` : ''}
-    ${S.portals ? groups : (S.portalError ? '' : '<p class="muted">포털에서 직원 목록을 받는 중…</p>')}
+    ${S.portals ? groups : (S.portalError ? '' : '<p class="muted">포털에서 사용자 목록을 받는 중…</p>')}
     ${S.busy ? '<p class="muted">포털에 로그인하는 중…</p>' : ''}
     <h2 class="more-title">시작하기 전에 알아 두면 좋은 것</h2>
     ${bigPictureHtml()}
     <ul class="notes">
-      <li>회사를 바꿔도 로그인 흐름은 같습니다. 달라지는 것은 직원이 로그인하는 포털, JWT의 발급자(iss)와 서명 키, 그리고 books-sso 계정입니다. 그래서 사번이 같은 E1024라도 company-a와 company-b는 다른 계정이 됩니다.</li>
+      <li>회사를 바꿔도 로그인 흐름은 같습니다. 달라지는 것은 사용자가 로그인하는 포털, JWT의 발급자(iss)와 서명 키, 그리고 books-sso 계정입니다. 그래서 사번이 같은 E1024라도 company-a와 company-b는 다른 계정이 됩니다.</li>
       <li>요청과 응답은 이 화면이 꾸민 값이 아니라 세 서비스가 실제로 주고받은 내용입니다.</li>
-      <li>처음 들어온 직원에게는 약관 동의가 나오고, 다시 들어오면 건너뜁니다. 로그인을 마친 뒤 동의를 철회하면 다시 볼 수 있습니다.</li>
+      <li>처음 들어온 사용자에게는 약관 동의가 나오고, 다시 들어오면 건너뜁니다. 로그인을 마친 뒤 동의를 철회하면 다시 볼 수 있습니다.</li>
       <li>JWT 전달, 진입 주소 단계에서는 공격을 직접 보내 어느 검증에서 막히는지 볼 수 있습니다.</li>
     </ul></section>`;
   $('#main').querySelectorAll('.emp').forEach((b) => b.addEventListener('click', () => begin(b.dataset.portal, b.dataset.emp)));
@@ -647,7 +647,7 @@ function checks(id) {
     case 'issue': {
       const cookie = reqHeader(ex, 'Cookie') || '';
       ok(param(ex.url, 'nonce') === startNonce, '주소에 nonce가 실려 있습니다.', { query: 'nonce' });
-      ok(cookie.includes('JSESSIONID') && !cookie.includes('SSO_NONCE'), '포털은 세션 쿠키로 직원을 알아봅니다. SSO_NONCE 쿠키는 가지 않습니다.', { side: 'req', h: 'Cookie' });
+      ok(cookie.includes('JSESSIONID') && !cookie.includes('SSO_NONCE'), '포털은 세션 쿠키로 사용자를 알아봅니다. SSO_NONCE 쿠키는 가지 않습니다.', { side: 'req', h: 'Cookie' });
       break;
     }
     case 'assertion': {
@@ -726,8 +726,8 @@ function checks(id) {
       break;
     }
     case 'home': {
-      if (ex.status === 302) info('처음 온 직원이라 약관 동의로 보냅니다.', { h: 'Location' });
-      else ok(ex.status === 200, '이미 동의한 직원이라 바로 열립니다.', { status: true });
+      if (ex.status === 302) info('처음 온 사용자라 약관 동의로 보냅니다.', { h: 'Location' });
+      else ok(ex.status === 200, '이미 동의한 사용자라 바로 열립니다.', { status: true });
       break;
     }
     case 'consent': {
@@ -803,34 +803,34 @@ function attacksHtml(id) {
     <p>${gloss(box.intro)}</p>${items}</details>`;
 }
 
-/* ---------- 직원 시점 ---------- */
+/* ---------- 사용자 시점 ---------- */
 /*
- * 단계마다 직원이 실제로 보고 하는 일을 브라우저 모양으로 보여 준다. 화면은 그 단계에서 실제로 받은 HTML이고,
- * 스크립트와 이동을 막은 iframe에 그린다. mark는 직원이 다음에 누를 곳에 테두리를 그린다.
+ * 단계마다 사용자가 실제로 보고 하는 일을 브라우저 모양으로 보여 준다. 화면은 그 단계에서 실제로 받은 HTML이고,
+ * 스크립트와 이동을 막은 iframe에 그린다. mark는 사용자가 다음에 누를 곳에 테두리를 그린다.
  */
 const SCENES = {
   login: { act: '포털 로그인 화면에서 사번과 비밀번호를 넣고 로그인합니다. 로그인하면 포털 첫 화면에 "전자책 바로가기" 버튼이 보입니다.',
-    mark: 'a[href*="/sso/start"]', caption: '다음 단계에서 직원이 누를 버튼' },
+    mark: 'a[href*="/sso/start"]', caption: '다음 단계에서 사용자가 누를 버튼' },
   start: { act: '"전자책 바로가기"를 누릅니다. 이 버튼은 포털 안의 페이지가 아니라 전자책 회사의 출입 관리 서버(books-sso) 주소로 연결됩니다. 회사가 전자책 서비스와 계약할 때 받아 둔 주소입니다.',
     show: 'login', mark: 'a[href*="/sso/start"]', caption: '누른 버튼' },
-  issue: { act: '직원은 아무것도 누르지 않습니다. 브라우저가 응답을 따라 포털로 자동 이동합니다.' },
-  assertion: { act: '직원 화면은 그대로이고, 브라우저는 포털의 응답을 기다립니다. 그사이 포털 서버가 books-sso와 직접 주고받습니다.' },
+  issue: { act: '사용자는 아무것도 누르지 않습니다. 브라우저가 응답을 따라 포털로 자동 이동합니다.' },
+  assertion: { act: '사용자 화면은 그대로이고, 브라우저는 포털의 응답을 기다립니다. 그사이 포털 서버가 books-sso와 직접 주고받습니다.' },
   toEntry: { act: '포털이 응답하자 브라우저가 진입 주소로 자동 이동합니다.' },
-  enter: { act: 'books-sso가 확인을 마치고 브라우저를 전자책 서비스로 보냅니다. 직원에게는 화면이 잠깐 넘어가는 것으로만 보입니다.' },
-  oidcStart: { act: '자동 이동이 이어집니다. 전자책 서비스는 직원을 books-sso로 보내 누구인지 묻습니다.' },
+  enter: { act: 'books-sso가 확인을 마치고 브라우저를 전자책 서비스로 보냅니다. 사용자에게는 화면이 잠깐 넘어가는 것으로만 보입니다.' },
+  oidcStart: { act: '자동 이동이 이어집니다. 전자책 서비스는 사용자를 books-sso로 보내 누구인지 묻습니다.' },
   authorize: { act: '자동 이동이 이어집니다. books-sso에 이미 로그인되어 있어 로그인 화면이 나오지 않습니다.' },
   callback: { act: '브라우저가 인가 코드를 들고 전자책 서비스로 자동 이동합니다.' },
-  token: { act: '직원 화면은 그대로이고, 브라우저는 전자책 서비스의 응답을 기다립니다. 그사이 전자책 서비스 서버가 books-sso에서 토큰을 받습니다.' },
+  token: { act: '사용자 화면은 그대로이고, 브라우저는 전자책 서비스의 응답을 기다립니다. 그사이 전자책 서비스 서버가 books-sso에서 토큰을 받습니다.' },
   session: { act: '응답이 오면 브라우저가 전자책 서비스 첫 화면으로 이동합니다.' },
-  home: { act: '전자책 서비스의 "내 서재"가 보입니다. "전자책 바로가기"를 누른 뒤로 직원이 따로 한 일은 없습니다.',
-    actRedirect: '처음 온 직원이라 "내 서재" 대신 약관 동의 화면으로 넘어갑니다. 바로가기를 누른 뒤로 직원이 따로 한 일은 없습니다.' },
+  home: { act: '전자책 서비스의 "내 서재"가 보입니다. "전자책 바로가기"를 누른 뒤로 사용자가 따로 한 일은 없습니다.',
+    actRedirect: '처음 온 사용자라 "내 서재" 대신 약관 동의 화면으로 넘어갑니다. 바로가기를 누른 뒤로 사용자가 따로 한 일은 없습니다.' },
   consent: { act: '약관 동의 화면에서 필수 약관에 체크하고 "동의하고 시작하기"를 누릅니다. 그러면 "내 서재"가 보입니다.',
-    mark: 'input[name="terms"], button[type="submit"]', caption: '직원이 체크하고 누르는 곳' },
+    mark: 'input[name="terms"], button[type="submit"]', caption: '사용자가 체크하고 누르는 곳' },
 };
 
 const isHtml = (ex) => ex && ex.status === 200 && (resHeaders(ex, 'Content-Type')[0] || '').includes('text/html') && ex.responseBody;
 
-/* 단계에서 직원 브라우저의 주소창과 화면 */
+/* 단계에서 사용자 브라우저의 주소창과 화면 */
 function sceneView(id) {
   const step = STEPS[INDEX[id]];
   const scene = SCENES[id] || {};
@@ -862,12 +862,12 @@ function sceneHtml(id) {
   if (!scene || !S.data[id]) return '';
   const v = sceneView(id);
   const redirected = id === 'home' && v.redirect;
-  const act = v.failed ? '서버가 요청을 거절해, 직원 브라우저에는 아래 거절 문구만 보이고 흐름이 멈춥니다. 실제 직원도 이 화면을 보게 됩니다.'
+  const act = v.failed ? '서버가 요청을 거절해, 사용자 브라우저에는 아래 거절 문구만 보이고 흐름이 멈춥니다. 실제 사용자도 이 화면을 보게 됩니다.'
     : redirected ? scene.actRedirect : scene.act;
   let view;
   if (v.html) {
     const style = scene.mark ? `<style>${scene.mark} { outline: 3px solid #f59e0b; outline-offset: 3px; border-radius: 4px; }</style>` : '';
-    view = `<div class="shot-wrap"><iframe class="shot" sandbox="" tabindex="-1" title="직원 브라우저에 보이는 화면" srcdoc="${esc(v.html + style)}"></iframe></div>
+    view = `<div class="shot-wrap"><iframe class="shot" sandbox="" tabindex="-1" title="사용자 브라우저에 보이는 화면" srcdoc="${esc(v.html + style)}"></iframe></div>
       ${scene.mark && scene.caption ? `<div class="shot-cap"><span class="mark-key"></span>${esc(scene.caption)}${v.opened ? ` → ${esc(v.opened)}` : ''}</div>` : ''}`;
   } else if (v.failed) {
     view = `<div class="blank bad">${esc(v.text || '요청이 거절되었습니다.')}</div>`;
@@ -876,14 +876,14 @@ function sceneHtml(id) {
   } else if (v.redirect) {
     view = `<div class="blank">화면 없이 바로 다음 주소로 넘어갑니다.<br><span class="mono">→ ${esc(v.redirect)}</span></div>`;
   } else view = '';
-  return `<section class="scene${STEPS[INDEX[id]].user ? ' user' : ''}" aria-label="직원 시점">
-    <div class="scene-act"><span class="who">${STEPS[INDEX[id]].user ? '직원이 하는 일' : '직원에게 보이는 것'}</span>${gloss(act)}</div>
+  return `<section class="scene${STEPS[INDEX[id]].user ? ' user' : ''}" aria-label="사용자 시점">
+    <div class="scene-act"><span class="who">${STEPS[INDEX[id]].user ? '사용자가 하는 일' : '사용자에게 보이는 것'}</span>${gloss(act)}</div>
     <div class="bwin"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="addr mono">${esc(v.url || '')}</span></div>${view}</div>
   </section>`;
 }
 
 /* ---------- 계정 비교 ---------- */
-/* 로그인을 마친 직원의 books-sso 계정 ID(ID 토큰의 sub)를 이 브라우저에 모아, 사번이 같아도 회사가 다르면 계정이 다른 것을 보여 준다 */
+/* 로그인을 마친 사용자의 books-sso 계정 ID(ID 토큰의 sub)를 이 브라우저에 모아, 사번이 같아도 회사가 다르면 계정이 다른 것을 보여 준다 */
 const ACCOUNTS_KEY = 'demoAccounts';
 
 function loadAccounts() {
@@ -910,7 +910,7 @@ function accountsHtml() {
     .find((e) => e.id === S.run.employee.id && e.portal !== S.run.portal);
   const note = shared.size
     ? '사번이 같아도 회사가 다르면 계정 ID가 다릅니다. books-sso는 발급자(iss)와 사번(sub)을 묶어 계정을 찾기 때문입니다.'
-    : other ? `${other.portal}의 ${other.name}님도 사번이 ${other.id}입니다. 그 직원으로도 로그인해 보면 계정 ID가 다른 것을 볼 수 있습니다.` : '';
+    : other ? `${other.portal}의 ${other.name}님도 사번이 ${other.id}입니다. 그 사용자로도 로그인해 보면 계정 ID가 다른 것을 볼 수 있습니다.` : '';
   return `<div class="accounts-box"><h4>지금까지 로그인한 books-sso 계정</h4>${table}${note ? `<p>${esc(note)}</p>` : ''}</div>`;
 }
 
@@ -1030,14 +1030,14 @@ function renderStep() {
     </div>
     ${S.error ? `<div class="banner bad">${esc(S.error)}</div>` : ''}
     ${S.lost ? `<div class="banner bad fail-box"><b>서버에 이 시연 기록이 없습니다.</b> 진행 기록은 시연 서비스의 메모리에만 있어, 서비스가 다시 시작되면 사라집니다. 지금까지 본 화면은 남아 있지만 다음 요청은 보낼 수 없습니다.
-      <div class="again"><button type="button" class="btn primary" data-again="same">같은 직원으로 다시 시작</button>
+      <div class="again"><button type="button" class="btn primary" data-again="same">같은 사용자로 다시 시작</button>
       <button type="button" class="btn" data-again="other">처음부터</button></div></div>` : ''}
     ${failedHere ? `<div class="banner bad fail-box"><b>흐름이 여기서 멈췄습니다.</b> 서버가 요청을 거절했습니다. 거절 이유는 아래에 있습니다.
-      <div class="again"><button type="button" class="btn primary" data-again="same">같은 직원으로 다시 시작</button>
+      <div class="again"><button type="button" class="btn primary" data-again="same">같은 사용자로 다시 시작</button>
       <button type="button" class="btn" data-again="other">처음부터</button></div></div>` : ''}
     ${finished ? `<div class="done-box"><h3>로그인 완료</h3><p>${esc(S.run.employee.name)}님이 books-service 첫 화면에 들어왔습니다. 브라우저에는 세션 쿠키만 있고, 토큰은 서버에만 있습니다.</p>
-      <button type="button" class="btn primary" data-again="same">${S.data.consent ? '같은 직원으로 한 번 더 (약관 동의가 건너뛰어지는지 보기)' : '같은 직원으로 한 번 더'}</button>
-      ${S.data.consent ? '' : '<button type="button" class="btn" data-again="withdraw" title="전자책 서비스에서 이 직원의 동의를 철회한 뒤 같은 직원으로 다시 시작합니다">동의를 철회하고 약관 동의부터 다시 보기</button>'}
+      <button type="button" class="btn primary" data-again="same">${S.data.consent ? '같은 사용자로 한 번 더 (약관 동의가 건너뛰어지는지 보기)' : '같은 사용자로 한 번 더'}</button>
+      ${S.data.consent ? '' : '<button type="button" class="btn" data-again="withdraw" title="전자책 서비스에서 이 사용자의 동의를 철회한 뒤 같은 사용자로 다시 시작합니다">동의를 철회하고 약관 동의부터 다시 보기</button>'}
       <button type="button" class="btn" data-again="other">처음부터</button>${accountsHtml()}</div>` : ''}
     ${sceneHtml(step.id)}
     <p class="key">${gloss(step.key)}</p>
@@ -1186,6 +1186,6 @@ setupTips();
     }
   }
   render();
-  // 진행 중에 새로고침해도 받아 둔다. 완료 화면의 계정 비교가 사번이 같은 다른 회사 직원을 찾는 데 쓴다
+  // 진행 중에 새로고침해도 받아 둔다. 완료 화면의 계정 비교가 사번이 같은 다른 회사 사용자를 찾는 데 쓴다
   loadPortals();
 }());
