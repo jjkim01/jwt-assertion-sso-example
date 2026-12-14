@@ -27,6 +27,15 @@ const CLAIM_MEANINGS = {
   nonce: '1회용 값', name: '이름', auth_time: '로그인한 시각', azp: '받는 클라이언트', sid: '로그인 세션 ID', company: '회사',
   kid: '서명 키 ID', alg: '서명 알고리즘', typ: '형식', scope: '허용 범위', client_id: '클라이언트 ID',
 };
+/* 브라우저가 지나가는 주소의 쿼리 파라미터 뜻 */
+const PARAM_MEANINGS = {
+  company: '시작한 회사', nonce: '1회용 값. 쿠키와 맞춰 본다', ticket: '1회용 진입 티켓',
+  response_type: 'code면 인가 코드로 받겠다는 뜻', client_id: '요청한 앱', scope: '원하는 정보 범위',
+  state: '돌아온 응답이 내 요청의 것인지 확인할 값', redirect_uri: '코드를 돌려받을 주소. 미리 등록한 값과 같아야 한다',
+  code_challenge: 'PKCE. code_verifier의 해시', code_challenge_method: 'code_challenge를 만든 해시 방식',
+  code: '인가 코드. 서버가 토큰으로 바꾼다', continue: '로그인 뒤 돌아갈 표시',
+};
+
 const CHECK_NAMES = {
   unregistered_issuer: '발급자(iss) 확인', invalid_signature: '서명 확인', wrong_audience: 'aud 확인',
   expired: '만료(exp) 확인', lifetime_too_long: '수명 확인', missing_claim: '필수 클레임 확인',
@@ -940,6 +949,22 @@ function wireScenes() {
   });
 }
 
+/*
+ * 미리보기는 사용자가 실제로 보는 모습 그대로 두고, 긴 주소는 그 아래에 따로 풀어 보인다.
+ * 사용자에게는 주소창이 잠깐 바뀌는 것으로만 보이는 값이다.
+ */
+function urlPartsHtml(url, title) {
+  if (!url) return '';
+  const u = new URL(url);
+  const params = [...u.searchParams];
+  if (!params.length) return '';
+  // 같은 nonce라도 OIDC 인가 요청의 nonce는 쿠키가 아니라 ID 토큰과 맞춰 보는 값이다
+  const meaning = (k) => (k === 'nonce' && u.pathname.startsWith('/oauth2/') ? 'ID 토큰에 그대로 돌아와야 하는 1회용 값' : PARAM_MEANINGS[k] || '');
+  const rows = params.map(([k, val]) => `<tr><th class="mono">${esc(k)}</th><td class="mono">${esc(val)}</td><td>${esc(meaning(k))}</td></tr>`).join('');
+  return `<details class="url-parts" open><summary>${esc(title)} <span class="muted">· GET ${esc(u.host + u.pathname)} · 파라미터 ${params.length}개</span></summary>
+    <table>${rows}</table><p class="muted">사용자에게는 주소창이 잠깐 바뀌는 것으로만 보이는 값입니다.</p></details>`;
+}
+
 function sceneHtml(id) {
   const scene = SCENES[id];
   if (!scene || !S.data[id]) return '';
@@ -958,11 +983,13 @@ function sceneHtml(id) {
   } else if (v.wait) {
     view = '<div class="blank"><span class="spin" aria-hidden="true"></span>응답을 기다리는 중입니다. 화면은 바뀌지 않습니다.</div>';
   } else if (v.redirect) {
-    view = `<div class="blank">화면 없이 바로 다음 주소로 넘어갑니다.<br><span class="mono">→ ${esc(v.redirect)}</span></div>`;
+    const u = new URL(v.redirect);
+    view = `<div class="blank">화면 없이 바로 다음 주소로 넘어갑니다.<br><span class="mono">→ ${esc(u.origin + u.pathname)}${u.search ? '?…' : ''}</span></div>`;
   } else view = '';
   return `<section class="scene${STEPS[INDEX[id]].user ? ' user' : ''}" aria-label="사용자 시점">
     <div class="scene-act"><span class="who">${STEPS[INDEX[id]].user ? '사용자가 하는 일' : '사용자에게 보이는 것'}</span>${gloss(act)}</div>
     <div class="bwin"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="addr mono">${esc(v.url || '')}</span></div>${view}</div>
+    ${urlPartsHtml(v.redirect || (v.wait ? v.url : null), v.redirect ? '넘어갈 주소 풀어 보기' : '지금 주소 풀어 보기')}
   </section>`;
 }
 
