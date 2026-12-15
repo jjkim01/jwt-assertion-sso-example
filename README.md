@@ -6,7 +6,7 @@ SSO 로그인이 이어지는 과정을 한 단계씩 따라가 볼 수 있게 �
 
 사용자 정보를 가진 고객사의 개발 공수는 줄이고, 필요한 검증은 전자책 서비스 쪽에서 공개 표준에 맞게 구현했습니다.
 
-SSO는 브라우저가 여러 서버 사이를 자동으로 오가며 끝나서, 사용자에게는 화면이 몇 번 바뀌는 것으로만 보입니다. 그 사이에 무엇이 오가고 어느 검증이 공격을 막는지 눈으로 확인해 보고 싶어, 실제 요청을 한 단계씩 보내며 보여 주는 시연 화면을 함께 만들었습니다.
+SSO는 브라우저가 여러 서버 사이를 자동으로 오가며 끝나서, 사용자에게는 화면이 몇 번 바뀌는 것으로만 보입니다. 그 사이에 무엇이 오가고 어느 검증이 공격을 막는지 볼 수 있게, 실제 요청을 한 단계씩 보내며 보여 주는 시연 화면을 만들었습니다.
 
 ![시연 화면](docs/images/sso-demo.gif)
 
@@ -18,28 +18,28 @@ SSO는 브라우저가 여러 서버 사이를 자동으로 오가며 끝나서,
 
 Java 21, Spring Boot 4, Spring Security 7, Spring Authorization Server, MySQL
 
-## 이름 규칙
+## 구성 요소
 
-괄호 안은 SSO 아키텍처에서 일반적으로 쓰는 역할 명칭입니다.
+괄호 안은 SSO 아키텍처와 OIDC에서 일반적으로 쓰는 역할 이름이고, [OpenID Foundation의 설명](https://openid.net/foundation/how-connect-works/)을 따랐습니다.
 
 - **`company-portal`**: 사용자 계정과 로그인을 관리하는 고객사 포털로, 로그인한 사용자의 정보를 서명된 JWT로 보냅니다. 예제에서는 같은 코드를 설정만 바꿔 company-a, company-b 두 회사로 띄웁니다. (IdP, Identity Provider)
-- **`books-sso`**: 고객사 포털이 보낸 JWT를 검증하고 전자책 서비스 로그인으로 이어 주는 중간 인가 서버입니다. `books-service`에는 ID 토큰을 발급하는 OpenID Provider이기도 합니다. (OP)
-- **`books-service`**: 사용자가 실제로 쓰는 전자책 서비스로, `books-sso`를 거쳐 표준 OIDC로 로그인합니다. (RP)
-- **`sso-demo`**: 로그인 흐름을 단계별로 보여 주는 시연 서비스입니다. 브라우저 역할을 하며 세 서비스에 실제 요청을 보냅니다.
+- **`books-sso`**: 고객사 포털이 보낸 JWT를 검증하고 전자책 서비스 로그인으로 이어 주는 전자책 회사의 인가 서버입니다. `books-service`에는 ID 토큰을 발급합니다. (OP, OpenID Provider)
+- **`books-service`**: 사용자가 실제로 쓰는 전자책 서비스로, `books-sso`를 거쳐 표준 OIDC로 로그인합니다. (RP, Relying Party)
+- **`sso-demo`**: 로그인 흐름을 단계별로 보여 주는 시연 서비스입니다. 사용자 브라우저를 대신해 세 서비스에 실제 요청을 보냅니다.
 
 ## 주요 구현
 
-Spring Authorization Server는 OAuth 2.0과 OIDC의 기본 흐름을 제공하지만, 외부에서 서명한 JWT를 받아 로그인으로 이어 주는 [jwt-bearer 방식](https://www.rfc-editor.org/rfc/rfc7523)은 기본으로 제공하지 않습니다. 어떤 발급자를 신뢰할지, JWT의 `sub`를 어느 사용자와 연결할지는 서비스마다 다르기 때문에, 이 검증 규칙은 `books-sso`의 `AssertionVerifier`에 작성했습니다. 회사 구분과 1회용 진입 주소도 `books-sso`에 작성했고, 서명 검증과 OIDC 로그인은 Spring 기능을 그대로 씁니다.
+회사 포털이 보내는 JWT의 형식과 검증 규칙은 OAuth 2.0의 확장 표준인 [JWT Bearer 방식](https://www.rfc-editor.org/rfc/rfc7523)을 따랐습니다. 어떤 발급자를 신뢰할지, JWT의 `sub`를 어느 사용자와 연결할지는 서비스마다 다르므로 `books-sso`에서 정했습니다. 서명 검증과 OIDC 로그인은 Spring 기능을 그대로 씁니다.
 
 - **서명 검증된 JWT 기반 신원 확인**: 사용자가 누구인지는 서명 검증을 통과한 JWT의 `sub`(사용자 ID)로만 판단합니다. 서명 알고리즘은 `RS256`만 받아, 헤더의 알고리즘을 바꿔(`alg: none` 등) 검증을 피하려는 JWT를 거부합니다.
-- **`aud`, `exp`, `jti` 검증으로 오용과 재전송 차단**: `aud`(이 JWT를 받을 곳), `exp`(만료 시각), `jti`(JWT마다 다른 고유 값)를 확인합니다. 다른 곳으로 가야 할 JWT, 만료된 JWT, 만료 시각이 60초보다 먼 JWT, 이미 한 번 쓴 JWT는 거부합니다.
-- **발급자와 서명 키 바인딩**: JWT의 `iss`(발급한 회사)로 회사를 찾고, 그 회사에 등록된 공개키로만 서명을 확인합니다. 그래서 한 회사가 다른 회사 이름으로 JWT를 보내도 통과하지 못합니다.
+- **`aud`, `exp`, `jti` 검증으로 오용과 재전송 차단**: `aud`(이 JWT를 받을 곳), `exp`(만료 시각), `jti`(JWT마다 다른 고유 값)를 검증합니다. 다른 곳으로 가야 할 JWT, 만료된 JWT, 만료 시각이 60초보다 먼 JWT, 이미 한 번 쓴 JWT는 거부합니다.
+- **발급자와 서명 키 바인딩**: JWT의 `iss`(발급한 회사)로 회사를 찾고, 그 회사에 등록된 공개키로만 서명을 검증합니다. 그래서 한 회사가 다른 회사 이름으로 JWT를 보내도 통과하지 못합니다.
 - **`nonce`로 로그인 CSRF 방지**: 로그인 CSRF는 공격자가 다른 사람의 브라우저를 공격자 계정으로 로그인시키는 공격입니다. `books-sso`가 흐름을 시작할 때 브라우저에 일회용 값(`nonce`)을 심고, 진입 주소를 열 때 JWT에 담겨 온 값과 같은지 확인합니다.
 - **서버 간 토큰 전달**: 고객사가 서명한 JWT와 2부에서 받는 ID 토큰, 액세스 토큰은 서버끼리만 주고받고, 브라우저에는 한 번만 쓸 수 있는 진입 주소만 넘깁니다. 그래서 토큰이 주소창이나 브라우저 기록에 남지 않습니다. 받은 토큰은 `books-service` 서버에만 두고, 브라우저와는 HttpOnly 세션 쿠키를 쓰는 세션 기반 로그인으로 이어집니다.
-- **표준 OIDC 로그인**: `books-service`는 OAuth 2.0 인가 코드 흐름(PKCE 포함) 위에 OIDC가 더한 `openid` scope, `nonce`, ID 토큰으로 로그인합니다. ID 토큰의 서명, `iss`, `aud`, `exp`, `nonce`는 Spring Security가 [OIDC Core](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation) 규칙대로 확인하고, 함께 받은 액세스 토큰은 로그인에 쓰지 않습니다. 시연 화면에서는 OIDC가 OAuth 2.0에 더한 부분을 같은 색으로 강조합니다.
+- **표준 OIDC 로그인**: `books-service`는 OAuth 2.0 인가 코드 흐름(PKCE 포함) 위에 OIDC가 더한 `openid` scope, `nonce`, ID 토큰으로 로그인합니다. ID 토큰의 서명, `iss`, `aud`, `exp`, `nonce`는 Spring Security가 [OIDC Core](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation) 규칙대로 검증하고, 함께 받은 액세스 토큰은 로그인에 쓰지 않습니다. 시연 화면에서는 OIDC가 OAuth 2.0에 더한 부분을 같은 색으로 강조합니다.
 - **최초 로그인 시 자동 계정 생성(JIT 프로비저닝)**: 사용자 명단을 미리 받지 않고, 사용자가 처음 들어올 때 `iss`와 `sub`를 묶어 계정을 만듭니다. 개인정보 처리 동의는 회사가 대신할 수 없어서, 이때 `books-service`가 사용자에게 약관과 마케팅 동의를 한 번 받습니다.
 
-이 검증들이 실제로 공격을 막는지는 시연 화면의 "포털 서버가 JWT 전달", "포털이 진입 주소로 보냄", "브라우저가 진입 주소 열기" 단계에서 공격 8가지를 직접 보내 확인할 수 있습니다.
+이 검증들이 실제로 공격을 막는지는 시연 화면의 "포털 서버가 JWT 전달", "포털이 진입 주소로 보냄", "브라우저가 진입 주소 열기" 단계에서 공격 8가지를 보내 확인할 수 있습니다.
 
 ![공격 실습 화면](docs/images/attack.png)
 
@@ -113,7 +113,7 @@ sequenceDiagram
 | :--- | :--- | :--- |
 | 회사 코드 | 전자책 서비스가 고객사마다 정해 주는 이름 | `company-a` |
 | 발급자 이름 | 고객사가 정해 알려 주는 고정된 이름. JWT의 `iss`에 넣습니다 | `https://company-a.example` |
-| 공개키 주소 | 고객사가 서명 검증용 공개키를 올려 두는 주소. 전자책 서비스가 이 주소에서 공개키를 받아 JWT 서명을 확인합니다 | `http://company-a.localhost:8081/.well-known/jwks.json` |
+| 공개키 주소 | 고객사가 서명 검증용 공개키를 올려 두는 주소. 전자책 서비스가 이 주소에서 공개키를 받아 JWT 서명을 검증합니다 | `http://company-a.localhost:8081/.well-known/jwks.json` |
 | 서명 요청 주소 | 바로가기 버튼을 누른 사용자가 되돌아오는 고객사 포털 주소. 여기서 사용자 정보를 JWT로 서명해 전자책 서비스에 보냅니다 | `http://company-a.localhost:8081/sso/issue` |
 
 **구현할 것**
