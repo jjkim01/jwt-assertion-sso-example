@@ -55,7 +55,7 @@ sequenceDiagram
   participant B as RP<br/>books-service
   U->>P: 1. 포털 로그인
   rect rgba(31, 95, 214, 0.08)
-  Note over U,B: 1부: 회사 포털이 사용자를 인증하고 JWT Assertion 발급 (직접 구현)
+  Note over U,B: 1부: 회사 포털이 사용자를 인증하고 JWT Assertion 발급
   U->>S: 2. 바로가기 클릭 (/sso/start)
   S-->>U: 2. nonce를 쿠키에 심고 company-portal로 보냄
   U->>P: 3. nonce를 들고 company-portal의 /sso/issue로 이동
@@ -66,7 +66,7 @@ sequenceDiagram
   S-->>U: 6. books-sso에 로그인하고 books-service로 보냄
   end
   rect rgba(11, 122, 111, 0.08)
-  Note over U,B: 2부: 전자책 서비스에 로그인 (OAuth 2.0 인가 코드 흐름 + OIDC, Spring 기능)
+  Note over U,B: 2부: 전자책 서비스에 로그인 (OAuth 2.0 인가 코드 흐름 + OIDC)
   U->>B: 7. 로그인 시작
   B-->>U: 7. state, nonce, PKCE 값을 담아 books-sso로 보냄
   U->>S: 8. 인가 요청 (이미 로그인되어 화면 없이 인가 코드 발급)
