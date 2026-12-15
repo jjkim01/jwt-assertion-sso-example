@@ -16,7 +16,7 @@ SSO는 브라우저가 여러 서버 사이를 자동으로 오가며 끝나서,
 
 ## 주요 기술
 
-Java 21, Spring Boot 4, Spring Security 7, Spring Authorization Server, MySQL
+Java 21, Spring Boot 4.2, Spring Security 7.2, Spring Authorization Server, MySQL
 
 ## 구성 요소
 
@@ -26,6 +26,12 @@ Java 21, Spring Boot 4, Spring Security 7, Spring Authorization Server, MySQL
 - **`books-sso`**: 고객사 포털이 보낸 JWT를 검증하고 전자책 서비스 로그인으로 이어 주는 전자책 회사의 인가 서버입니다. `books-service`에는 ID 토큰을 발급합니다. (OP, OpenID Provider)
 - **`books-service`**: 사용자가 실제로 쓰는 전자책 서비스로, `books-sso`를 거쳐 표준 OIDC로 로그인합니다. (RP, Relying Party)
 - **`sso-demo`**: 로그인 흐름을 단계별로 보여 주는 시연 서비스입니다. 사용자 브라우저를 대신해 세 서비스에 실제 요청을 보냅니다.
+
+## 코드 구조
+
+Gradle 멀티 모듈로 한 저장소에 Spring Boot 앱 네 개를 두고, Docker Compose로 포트를 나눠 한 번에 띄웁니다. `company-portal`은 회사별로 하나씩 두 번 띄웁니다. 앱끼리는 코드를 공유하지 않고 HTTP로만 통신합니다.
+
+코드는 컨트롤러, 저장소 같은 계층이 아니라 JWT 검증, 진입 주소 발급 같은 동작별로 묶었습니다. `books-sso`는 `assertion`, `entry`, `account`, `company`, `config` 다섯 패키지로 나뉘고, 나머지 세 모듈은 패키지 하나에 클래스를 모두 둡니다.
 
 ## 주요 구현
 
