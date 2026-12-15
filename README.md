@@ -54,17 +54,18 @@ sequenceDiagram
   participant P as IdP<br/>company-portal
   participant S as OP<br/>books-sso
   U->>P: 1. 포털 로그인
-  U->>S: 2. 바로가기 클릭 (/sso/start)
-  S-->>U: nonce를 쿠키에 심고 company-portal로 보냄
-  U->>P: 3. nonce를 들고 company-portal의 /sso/issue로 이동
-  P->>S: 4. 서명한 JWT를 /sso/assertion으로 전송 (서버 간)
-  S-->>P: 1회용 진입 주소 응답
-  P-->>U: 5. 진입 주소로 보냄
-  U->>S: 6. 진입 주소 열기 (쿠키의 nonce와 JWT의 nonce 대조)
-  S-->>U: books-sso에 로그인하고 books-service로 보냄
+  P-->>U: 2. 포털 첫 화면 (전자책 바로가기 버튼)
+  U->>S: 3. 바로가기 클릭 (/sso/start)
+  S-->>U: 4. nonce를 쿠키에 심고 company-portal로 보냄
+  U->>P: 5. nonce를 들고 company-portal의 /sso/issue로 이동
+  P->>S: 6. 서명한 JWT를 /sso/assertion으로 전송 (서버 간)
+  S-->>P: 7. 1회용 진입 주소 응답
+  P-->>U: 8. 진입 주소로 보냄
+  U->>S: 9. 진입 주소 열기 (쿠키의 nonce와 JWT의 nonce 대조)
+  S-->>U: 10. books-sso에 로그인하고 books-service로 보냄
 ```
 
-6단계 끝에 `books-sso`가 브라우저를 `books-service`로 보내면서 2부가 시작됩니다.
+10단계에서 `books-sso`가 브라우저를 `books-service`로 보내면서 2부가 시작됩니다.
 
 ```mermaid
 sequenceDiagram
@@ -72,18 +73,21 @@ sequenceDiagram
   participant U as 사용자 브라우저
   participant S as OP<br/>books-sso
   participant B as RP<br/>books-service
-  U->>B: 7. 로그인 시작
-  B-->>U: state, nonce, PKCE 값을 담아 books-sso로 보냄
-  U->>S: 8. 인가 요청 (이미 로그인되어 화면 없이 인가 코드 발급)
-  S-->>U: 인가 코드를 담아 books-service로 보냄
-  U->>B: 9. 인가 코드 전달
-  B->>S: 10. 인가 코드로 ID 토큰과 액세스 토큰 요청 (서버 간)
-  B-->>U: 11. 세션 쿠키 발급
-  U->>B: 12. 서비스 첫 화면
-  U->>B: 13. 약관 동의 (처음 온 사용자만)
+  U->>B: 11. 로그인 시작
+  B-->>U: 12. state, nonce, PKCE 값을 담아 books-sso로 보냄
+  U->>S: 13. 인가 요청 (이미 로그인되어 화면 없이 인가 코드 발급)
+  S-->>U: 14. 인가 코드를 담아 books-service로 보냄
+  U->>B: 15. 인가 코드 전달
+  B->>S: 16. 인가 코드로 ID 토큰과 액세스 토큰 요청 (서버 간)
+  S-->>B: 17. ID 토큰과 액세스 토큰 응답
+  B-->>U: 18. 세션 쿠키를 심고 첫 화면으로 보냄
+  U->>B: 19. 서비스 첫 화면 요청
+  B-->>U: 20. 처음 온 사용자는 약관 동의 화면으로 보냄
+  U->>B: 21. 약관 동의
+  B-->>U: 22. 내 서재 화면으로 보냄
 ```
 
-번호는 시연 화면의 단계 번호와 같습니다. 번호 없는 점선 화살표는 바로 위 단계의 응답입니다.
+실선은 요청, 점선은 응답이고 번호는 일어나는 순서입니다. 시연 화면은 요청과 응답 한 쌍을 한 단계로 보여 주며, 단계마다 이 번호를 함께 적습니다(예: 진입 주소 열기는 9~10).
 
 `company-portal`이 `/sso/assertion`으로 보내는 JWT의 내용(클레임)은 아래와 같습니다. 발급 시각 `iat`도 들어가지만 `books-sso`는 이 값을 보지 않아 뺐습니다.
 
@@ -101,7 +105,7 @@ sequenceDiagram
 
 `sub`에는 바뀌지 않는 사용자 ID를, `exp`에는 60초 이내의 만료 시각을, `jti`에는 JWT마다 새로운 값을 넣습니다.
 
-서버 간 요청(4, 10단계)은 시연 화면에 보이도록 `sso-demo`를 거쳐 `books-sso`로 갑니다. 중계는 요청과 응답을 바꾸지 않습니다.
+서버 간 요청(6~7, 16~17단계)은 시연 화면에 보이도록 `sso-demo`를 거쳐 `books-sso`로 갑니다. 중계는 요청과 응답을 바꾸지 않습니다.
 
 ## 고객사 연동 방법
 
