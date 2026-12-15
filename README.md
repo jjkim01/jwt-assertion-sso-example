@@ -1,6 +1,6 @@
 # JWT Assertion SSO Example
 
-JWT Assertion 기반 SSO를 공개 표준에 맞게 직접 구현하고, 로그인이 이어지는 과정을 한 단계씩 따라가 볼 수 있게 만든 예제 프로젝트입니다.
+SSO 로그인이 이어지는 과정을 한 단계씩 따라가 볼 수 있게 만든 예제 프로젝트입니다. 회사 포털이 서명한 JWT Assertion으로 전자책 서비스에 로그인하는 흐름을 공개 표준에 맞게 구현했습니다.
 
 **가상 상황**: 어느 회사가 직원 복지로 외부 전자책 서비스를 계약했습니다. 이 문서와 시연 화면에서는 로그인하는 직원을 사용자라고 부릅니다. 사용자는 회사 복지 포털에 로그인한 상태에서 버튼 하나로 전자책 서비스에 바로 들어가야 하고, 전자책 서비스에 따로 가입하거나 다시 로그인하지 않아야 합니다. 등장하는 회사, 포털, 전자책 서비스는 모두 이 상황을 위해 만든 예시입니다.
 
@@ -29,7 +29,7 @@ Java 21, Spring Boot 4, Spring Security 7, Spring Authorization Server, MySQL
 
 ## 주요 구현
 
-Spring Authorization Server는 OAuth 2.0과 OIDC의 기본 흐름을 제공하지만, 외부에서 서명한 JWT를 받아 로그인으로 이어 주는 [jwt-bearer 방식](https://www.rfc-editor.org/rfc/rfc7523)은 기본으로 제공하지 않습니다. 어떤 발급자를 신뢰할지, JWT의 `sub`를 어느 사용자와 연결할지는 서비스마다 다르기 때문에, 이 검증은 `books-sso`에서 직접 구현했습니다. 회사 구분과 진입 주소도 함께 구현했고, 서명 검증과 OIDC 로그인은 Spring 기능을 그대로 씁니다.
+Spring Authorization Server는 OAuth 2.0과 OIDC의 기본 흐름을 제공하지만, 외부에서 서명한 JWT를 받아 로그인으로 이어 주는 [jwt-bearer 방식](https://www.rfc-editor.org/rfc/rfc7523)은 기본으로 제공하지 않습니다. 어떤 발급자를 신뢰할지, JWT의 `sub`를 어느 사용자와 연결할지는 서비스마다 다르기 때문에, 이 검증 규칙은 `books-sso`의 `AssertionVerifier`에 작성했습니다. 회사 구분과 1회용 진입 주소도 `books-sso`에 작성했고, 서명 검증과 OIDC 로그인은 Spring 기능을 그대로 씁니다.
 
 - **서명 검증된 JWT 기반 신원 확인**: 사용자가 누구인지는 서명 검증을 통과한 JWT의 `sub`(사용자 ID)로만 판단합니다. 서명 알고리즘은 `RS256`만 받아, 헤더의 알고리즘을 바꿔(`alg: none` 등) 검증을 피하려는 JWT를 거부합니다.
 - **`aud`, `exp`, `jti` 검증으로 오용과 재전송 차단**: `aud`(이 JWT를 받을 곳), `exp`(만료 시각), `jti`(JWT마다 다른 고유 값)를 확인합니다. 다른 곳으로 가야 할 JWT, 만료된 JWT, 만료 시각이 60초보다 먼 JWT, 이미 한 번 쓴 JWT는 거부합니다.
@@ -57,28 +57,29 @@ sequenceDiagram
   rect rgba(31, 95, 214, 0.08)
   Note over U,B: 1부: 회사 포털이 사용자를 인증하고 JWT Assertion 발급
   U->>S: 2. 바로가기 클릭 (/sso/start)
-  S-->>U: 2. nonce를 쿠키에 심고 company-portal로 보냄
+  S-->>U: nonce를 쿠키에 심고 company-portal로 보냄
   U->>P: 3. nonce를 들고 company-portal의 /sso/issue로 이동
   P->>S: 4. 서명한 JWT를 /sso/assertion으로 전송 (서버 간)
-  S-->>P: 4. 1회용 진입 주소 응답
+  S-->>P: 1회용 진입 주소 응답
   P-->>U: 5. 진입 주소로 보냄
   U->>S: 6. 진입 주소 열기 (쿠키의 nonce와 JWT의 nonce 대조)
-  S-->>U: 6. books-sso에 로그인하고 books-service로 보냄
+  S-->>U: books-sso에 로그인하고 books-service로 보냄
   end
   rect rgba(11, 122, 111, 0.08)
   Note over U,B: 2부: 전자책 서비스에 로그인 (OAuth 2.0 인가 코드 흐름 + OIDC)
   U->>B: 7. 로그인 시작
-  B-->>U: 7. state, nonce, PKCE 값을 담아 books-sso로 보냄
+  B-->>U: state, nonce, PKCE 값을 담아 books-sso로 보냄
   U->>S: 8. 인가 요청 (이미 로그인되어 화면 없이 인가 코드 발급)
-  S-->>U: 8. 인가 코드를 담아 books-service로 보냄
+  S-->>U: 인가 코드를 담아 books-service로 보냄
   U->>B: 9. 인가 코드 전달
   B->>S: 10. 인가 코드로 ID 토큰과 액세스 토큰 요청 (서버 간)
   B-->>U: 11. 세션 쿠키 발급
   end
-  U->>B: 12. 서비스 첫 화면 (처음 온 사용자는 13. 약관 동의)
+  U->>B: 12. 서비스 첫 화면
+  U->>B: 13. 약관 동의 (처음 온 사용자만)
 ```
 
-번호는 시연 화면의 단계 번호와 같습니다. 같은 번호의 두 화살표는 한 단계의 요청과 응답입니다.
+번호는 시연 화면의 단계 번호와 같습니다. 번호 없는 점선 화살표는 바로 위 단계의 응답입니다.
 
 `company-portal`이 `/sso/assertion`으로 보내는 JWT의 내용(클레임)은 아래와 같습니다. 발급 시각 `iat`도 들어가지만 `books-sso`는 이 값을 보지 않아 뺐습니다.
 
