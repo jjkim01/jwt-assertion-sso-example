@@ -23,7 +23,7 @@ Java 21, Spring Boot 4, Spring Security 7, Spring Authorization Server, MySQL
 괄호 안은 SSO 아키텍처에서 일반적으로 쓰는 역할 명칭입니다.
 
 - **`company-portal`**: 사용자 계정과 로그인을 관리하는 고객사 포털로, 로그인한 사용자의 정보를 서명된 JWT로 보냅니다. 예제에서는 같은 코드를 설정만 바꿔 company-a, company-b 두 회사로 띄웁니다. (IdP, Identity Provider)
-- **`books-sso`**: 고객사 포털이 보낸 JWT를 검증하고 전자책 서비스 로그인으로 이어 주는 중간 인증 서버입니다. (Identity Broker)
+- **`books-sso`**: 고객사 포털이 보낸 JWT를 검증하고 전자책 서비스 로그인으로 이어 주는 중간 인증 서버입니다. `books-service`에는 ID 토큰을 발급하는 OIDC 서버(OP, OpenID Provider)이기도 합니다. (Identity Broker)
 - **`books-service`**: 사용자가 실제로 쓰는 전자책 서비스로, `books-sso`를 거쳐 표준 OIDC로 로그인합니다.
 - **`sso-demo`**: 로그인 흐름을 단계별로 보여 주는 시연 서비스입니다. 브라우저 역할을 하며 세 서비스에 실제 요청을 보냅니다.
 
@@ -31,11 +31,11 @@ Java 21, Spring Boot 4, Spring Security 7, Spring Authorization Server, MySQL
 
 Spring Authorization Server는 OAuth 2.0과 OIDC의 기본 흐름을 제공하지만, 외부에서 서명한 JWT를 받아 로그인으로 이어 주는 [jwt-bearer 방식](https://www.rfc-editor.org/rfc/rfc7523)은 기본으로 제공하지 않습니다. 어떤 발급자를 신뢰할지, JWT의 `sub`를 어느 사용자와 연결할지는 서비스마다 다르기 때문에, 이 검증은 `books-sso`에서 직접 구현했습니다. 회사 구분과 진입 주소도 함께 구현했고, 서명 검증과 OIDC 로그인은 Spring 기능을 그대로 씁니다.
 
-- **서명 검증된 JWT 기반 신원 확인**: 사용자가 누구인지는 서명 검증을 통과한 JWT의 `sub`(사용자 ID)로만 판단합니다. 서명 알고리즘은 미리 정한 것만 받아, 알고리즘을 바꿔 검증을 피하려는 JWT를 거부합니다.
-- **`aud`, `exp`, `jti` 검증으로 오용과 재전송 차단**: `aud`(이 JWT를 받을 곳), `exp`(만료 시각), `jti`(JWT마다 다른 고유 값)를 확인합니다. 다른 곳으로 가야 할 JWT, 만료된 JWT, 이미 한 번 쓴 JWT는 거부합니다.
+- **서명 검증된 JWT 기반 신원 확인**: 사용자가 누구인지는 서명 검증을 통과한 JWT의 `sub`(사용자 ID)로만 판단합니다. 서명 알고리즘은 `RS256`만 받아, 헤더의 알고리즘을 바꿔(`alg: none` 등) 검증을 피하려는 JWT를 거부합니다.
+- **`aud`, `exp`, `jti` 검증으로 오용과 재전송 차단**: `aud`(이 JWT를 받을 곳), `exp`(만료 시각), `jti`(JWT마다 다른 고유 값)를 확인합니다. 다른 곳으로 가야 할 JWT, 만료된 JWT, 만료 시각이 60초보다 먼 JWT, 이미 한 번 쓴 JWT는 거부합니다.
 - **발급자와 서명 키 바인딩**: JWT의 `iss`(발급한 회사)로 회사를 찾고, 그 회사에 등록된 공개키로만 서명을 확인합니다. 그래서 한 회사가 다른 회사 이름으로 JWT를 보내도 통과하지 못합니다.
 - **`nonce`로 로그인 CSRF 방지**: 로그인 CSRF는 공격자가 다른 사람의 브라우저를 공격자 계정으로 로그인시키는 공격입니다. `books-sso`가 흐름을 시작할 때 브라우저에 일회용 값(`nonce`)을 심고, 진입 주소를 열 때 JWT에 담겨 온 값과 같은지 확인합니다.
-- **서버 간 토큰 교환**: JWT와 액세스 토큰은 서버끼리만 주고받고, 브라우저에는 한 번만 쓸 수 있는 진입 주소만 넘깁니다. 그래서 토큰이 주소창이나 브라우저 기록에 남지 않습니다. 받은 토큰은 `books-service` 서버에만 두고, 브라우저와는 HttpOnly 세션 쿠키를 쓰는 세션 기반 로그인으로 이어집니다.
+- **서버 간 토큰 교환**: 고객사가 서명한 JWT와 2부에서 받는 ID 토큰, 액세스 토큰은 서버끼리만 주고받고, 브라우저에는 한 번만 쓸 수 있는 진입 주소만 넘깁니다. 그래서 토큰이 주소창이나 브라우저 기록에 남지 않습니다. 받은 토큰은 `books-service` 서버에만 두고, 브라우저와는 HttpOnly 세션 쿠키를 쓰는 세션 기반 로그인으로 이어집니다.
 - **표준 OIDC 로그인**: `books-service`는 OAuth 2.0 인가 코드 흐름(PKCE 포함) 위에 OIDC가 더한 `openid` scope, `nonce`, ID 토큰으로 로그인합니다. ID 토큰의 서명, `iss`, `aud`, `exp`, `nonce`는 Spring Security가 [OIDC Core](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation) 규칙대로 확인하고, 함께 받은 액세스 토큰은 로그인에 쓰지 않습니다. 시연 화면에서는 OIDC가 OAuth 2.0에 더한 부분을 같은 색으로 강조합니다.
 - **최초 로그인 시 자동 계정 생성(JIT 프로비저닝)**: 사용자 명단을 미리 받지 않고, 사용자가 처음 들어올 때 `iss`와 `sub`를 묶어 계정을 만듭니다. 개인정보 처리 동의는 회사가 대신할 수 없어서, 이때 `books-service`가 사용자에게 약관과 마케팅 동의를 한 번 받습니다.
 
@@ -55,7 +55,7 @@ sequenceDiagram
   participant B as 서비스<br/>books-service
   U->>P: 1. 포털 로그인
   rect rgba(31, 95, 214, 0.08)
-  Note over U,B: 1부 · 회사가 사용자를 보증 (JWT Assertion, 직접 구현)
+  Note over U,B: 1부: 회사가 사용자를 보증 (JWT Assertion, 직접 구현)
   U->>S: 2. 바로가기 클릭 (/sso/start)
   S-->>U: 2. nonce를 쿠키에 심고 company-portal로 보냄
   U->>P: 3. nonce를 들고 company-portal의 /sso/issue로 이동
@@ -66,7 +66,7 @@ sequenceDiagram
   S-->>U: 6. books-sso에 로그인하고 books-service로 보냄
   end
   rect rgba(11, 122, 111, 0.08)
-  Note over U,B: 2부 · 전자책 서비스에 로그인 (OAuth 2.0 인가 코드 흐름 + OIDC, Spring 기능)
+  Note over U,B: 2부: 전자책 서비스에 로그인 (OAuth 2.0 인가 코드 흐름 + OIDC, Spring 기능)
   U->>B: 7. 로그인 시작
   B-->>U: 7. state, nonce, PKCE 값을 담아 books-sso로 보냄
   U->>S: 8. 인가 요청 (이미 로그인되어 화면 없이 인가 코드 발급)
@@ -80,7 +80,7 @@ sequenceDiagram
 
 번호는 시연 화면의 단계 번호와 같습니다. 같은 번호의 두 화살표는 한 단계의 요청과 응답입니다.
 
-`company-portal`이 `/sso/assertion`으로 보내는 JWT는 아래와 같습니다.
+`company-portal`이 `/sso/assertion`으로 보내는 JWT의 내용(클레임)은 아래와 같습니다. 발급 시각 `iat`도 들어가지만 `books-sso`는 이 값을 보지 않아 뺐습니다.
 
 ```json
 {
@@ -131,7 +131,7 @@ sequenceDiagram
    | `nonce` | 서명 요청 주소로 받은 `nonce` 그대로 |
    | `name` | 사용자 이름 (선택) |
 
-   JWT가 거절되면 `400` 응답 `{"error": "invalid_grant", "error_description": "expired"}`의 `error_description`에서 이유를 확인합니다.
+   JWT가 거절되면 `400` 응답 `{"error": "invalid_grant", "error_description": "expired"}`의 `error_description`에서 이유를 확인합니다. 이유는 `malformed`(JWT 형식이 아니거나 값이 128자보다 긺), `unregistered_issuer`, `invalid_signature`, `wrong_audience`, `expired`, `lifetime_too_long`, `missing_claim`, `replayed` 중 하나입니다.
 
 ## 시작하기
 
@@ -144,9 +144,11 @@ http://demo.localhost:8000 을 열고 사용자를 고르면 시작합니다. �
 ## 테스트
 
 ```bash
-./gradlew test                # 단위, 통합 테스트 (Testcontainers로 MySQL을 띄웁니다)
-./gradlew :sso-demo:e2eTest   # docker compose로 띄운 전체 스택에서 끝에서 끝까지
+./gradlew test                # 단위, 통합 테스트 (Testcontainers로 MySQL을 띄우므로 Docker가 필요합니다)
+./gradlew :sso-demo:e2eTest   # docker compose로 띄워 둔 전체 스택에서 끝에서 끝까지
 ```
+
+E2E 테스트는 `docker compose up -d --build`로 스택을 먼저 띄운 뒤 돌립니다. 진입 주소가 실제로 만료되기를 기다리는 테스트 하나는 시연 설정의 10분을 그대로 기다려야 해서, `-Pe2e.slow=true`를 줄 때만 돌립니다.
 
 E2E 테스트는 사용자마다 끝까지 로그인되는지, 공격 8가지가 각각 정해진 검증에서 막히는지, 시연 화면에 적힌 시간 규칙이 서버 동작과 같은지 확인합니다.
 
@@ -155,7 +157,7 @@ E2E 테스트는 사용자마다 끝까지 로그인되는지, 공격 8가지가
 - RFC 6749 The OAuth 2.0 Authorization Framework
 - RFC 7636 Proof Key for Code Exchange (PKCE)
 - OpenID Connect Core 1.0
+- RFC 7517 JSON Web Key (JWK)
 - RFC 7519 JSON Web Token
 - RFC 7523 JWT Profile for OAuth 2.0 Client Authentication and Authorization Grants
 - RFC 8725 JSON Web Token Best Current Practices
-- NIST SP 800-63C-4 Digital Identity Guidelines: Federation and Assertions (2025년 7월)
