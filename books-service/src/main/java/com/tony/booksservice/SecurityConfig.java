@@ -33,9 +33,9 @@ class SecurityConfig {
 	}
 
 	/**
-	 * Spring Boot 설정(issuer-uri)을 쓰면 시작할 때 issuer 주소로 OIDC 설정을 받아 오는데, Docker Compose 안에서는
-	 * issuer(브라우저용 주소)에 접속할 수 없다. 그래서 브라우저가 가는 인가 주소는 issuer로, 서버가 부르는 토큰과
-	 * JWKS 주소는 내부 주소로 나눠 직접 등록한다. ID 토큰의 iss는 issuerUri와 같은지 검사한다.
+	 * 브라우저가 가는 인가 주소는 issuer로, 서버가 부르는 토큰과 JWKS 주소는 내부 주소로 나눠 등록한다.
+	 * Docker Compose에서는 내부 주소가 시연 서비스의 중계 주소라, 브라우저에 보이지 않는 토큰 요청도 시연 화면에 보여 줄 수 있다.
+	 * Spring Boot 설정(issuer-uri)만 쓰면 모든 주소를 issuer에서 받아 와 이렇게 나눌 수 없다. ID 토큰의 iss는 issuerUri와 같은지 검증한다.
 	 */
 	@Bean
 	ClientRegistrationRepository clientRegistrationRepository(SsoProperties sso) {
