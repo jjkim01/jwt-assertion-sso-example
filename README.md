@@ -55,7 +55,7 @@ sequenceDiagram
   participant B as 서비스<br/>books-service
   U->>P: 1. 포털 로그인
   rect rgba(31, 95, 214, 0.08)
-  Note over U,B: 1부: 회사가 사용자를 보증 (JWT Assertion, 직접 구현)
+  Note over U,B: 1부: 회사 포털이 사용자를 인증하고 JWT Assertion 발급 (직접 구현)
   U->>S: 2. 바로가기 클릭 (/sso/start)
   S-->>U: 2. nonce를 쿠키에 심고 company-portal로 보냄
   U->>P: 3. nonce를 들고 company-portal의 /sso/issue로 이동

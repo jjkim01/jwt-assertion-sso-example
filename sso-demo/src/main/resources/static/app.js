@@ -64,13 +64,13 @@ const CHECK_NAMES = {
 const STEPS = [
   { id: 'login', group: '준비', title: '포털 로그인', route: '브라우저 → {portal}', user: true,
     key: '사용자가 회사 포털에 로그인합니다.',
-    why: '포털이 사용자를 알아야 JWT에 서명해 보증할 수 있습니다. 이 로그인 하나로 바깥 서비스까지 들어가는 것이 목표입니다.' },
-  { id: 'start', group: '1부 · 회사가 사용자를 보증 (JWT Assertion)', title: '전자책 바로가기 클릭', route: '브라우저 → books-sso', user: true,
+    why: '포털이 사용자를 인증해야 그 사용자의 JWT Assertion을 발급할 수 있습니다. 이 로그인 하나로 바깥 서비스까지 들어가는 것이 목표입니다.' },
+  { id: 'start', group: '1부 · 회사 포털이 인증하고 JWT Assertion 발급', title: '전자책 바로가기 클릭', route: '브라우저 → books-sso', user: true,
     key: 'books-sso는 1회용 nonce를 만들어 포털로 가는 주소와 브라우저 쿠키, 두 곳에 똑같이 넣습니다.',
     why: '두 곳에 같은 값을 두면, 나중에 진입 주소를 연 브라우저가 이 흐름을 시작한 그 브라우저인지 맞춰 볼 수 있습니다(6단계).' },
   { id: 'issue', title: 'nonce 들고 포털로', route: '브라우저 → {portal}', part: 'request',
     key: '브라우저가 nonce를 들고 포털로 갑니다.',
-    why: '포털은 이 nonce를 JWT에 넣어, 이 보증이 어느 로그인 시도를 위한 것인지 묶어 둡니다.' },
+    why: '포털은 이 nonce를 JWT에 넣어, 이 Assertion이 어느 로그인 시도를 위한 것인지 묶어 둡니다.' },
   { id: 'assertion', title: 'JWT 전달', route: '{portal} 서버 → books-sso', s2s: true,
     key: '포털 서버가 서명한 JWT를 books-sso에 직접 보냅니다.',
     why: 'JWT가 브라우저를 거치면 주소, 방문 기록, 확장 프로그램에 남아 가로채일 수 있습니다. 서버끼리 보내 브라우저에는 보이지 않게 합니다.' },
@@ -100,7 +100,7 @@ const STEPS = [
     why: '이제부터는 세션 쿠키만으로 로그인 상태가 이어집니다. 실제 서비스에서는 이미 동의한 사용자라면 여기서 바로 "내 서재"를 봅니다.' },
   { id: 'consent', title: '약관 동의', route: '브라우저 → books-service', user: true,
     key: '전자책 서비스가 사용자에게 개인정보 처리 동의를 직접 받습니다.',
-    why: '회사는 사용자가 누구인지 보증할 수 있지만, 전자책 회사가 개인정보를 처리하는 데 대한 동의는 본인만 할 수 있습니다. 실제 서비스는 처음 한 번만 묻지만, 이 시연은 매번 처음 들어온 것처럼 보이도록 로그인을 마치면 동의를 철회해 둡니다.' },
+    why: '회사는 사용자가 누구인지 인증할 수 있지만, 전자책 회사가 개인정보를 처리하는 데 대한 동의는 본인만 할 수 있습니다. 실제 서비스는 처음 한 번만 묻지만, 이 시연은 매번 처음 들어온 것처럼 보이도록 로그인을 마치면 동의를 철회해 둡니다.' },
 ];
 const INDEX = Object.fromEntries(STEPS.map((s, i) => [s.id, i]));
 
@@ -178,7 +178,7 @@ async function api(method, path) {
 const GLOSSARY = {
   'SSO': '한 번 로그인하면 다른 서비스에도 다시 로그인하지 않고 들어가는 방식(Single Sign-On).',
   'JWT': '서명된 JSON 토큰. 내용(클레임)은 누구나 읽을 수 있지만, 서명 덕분에 한 글자라도 고치면 검증에서 걸린다.',
-  'JWT Assertion': '"이 사람은 우리 사용자 E1024입니다"처럼 신원을 보증하는 JWT. 이 예제에서는 회사 포털이 서명해 books-sso에 보낸다.',
+  'JWT Assertion': '"이 사람은 우리 사용자 E1024입니다"처럼 회사가 인증한 사용자의 신원을 담아 서명한 JWT. 이 예제에서는 회사 포털이 서명해 books-sso에 보낸다.',
   'nonce': '한 번만 쓰는 무작위 값. 앞뒤 요청이 같은 흐름에 속하는지 맞춰 볼 때 쓴다.',
   'SSO_NONCE': 'books-sso가 2단계에서 브라우저에 심는 nonce 쿠키. 진입 주소(/sso/enter)를 열 때만 실린다. 실제로는 몇 분이면 충분하지만 이 시연은 15분 동안 남긴다.',
   'iss': '발급자(issuer). JWT를 만든 쪽을 가리키는 이름이다. 접속 주소가 아니라 식별용 이름이라 실제 포털 주소(company-a.localhost:8081)와 달라도 된다.',
@@ -449,12 +449,12 @@ function bigPictureHtml() {
   return `<figure class="big-picture" aria-label="전체 흐름 요약">
     <div class="actors">
       ${actor('브라우저', '사용자가 쓰는 브라우저. 서버들 사이를 오가며 주소와 쿠키를 나릅니다.')}
-      ${actor('회사 포털', '사용자를 아는 곳. 사용자가 맞다고 JWT에 서명해 보증합니다.')}
-      ${actor('books-sso', '전자책 회사의 출입 관리. 보증을 확인하고 사용자를 로그인시킵니다.')}
+      ${actor('회사 포털', '사용자를 아는 곳. 사용자를 인증하고, 그 신원을 담은 JWT Assertion을 서명해 발급합니다.')}
+      ${actor('books-sso', '전자책 회사의 인증 서버. Assertion을 검증하고 사용자를 로그인시킵니다.')}
       ${actor('books-service', '전자책 서비스. 회사가 아니라 books-sso에만 "누구인가"를 묻습니다.')}
     </div>
     <ol class="parts">
-      <li><div class="part-name">1부 · 회사가 사용자를 보증 <small>JWT Assertion · 이 예제가 직접 구현 · 2~6단계</small></div>
+      <li><div class="part-name">1부 · 회사 포털이 인증하고 JWT Assertion 발급 <small>이 예제가 직접 구현 · 2~6단계</small></div>
         <div class="lane"><span>회사 포털</span><i>서명한 JWT: "우리 사용자 E1024입니다" →</i><span>books-sso</span></div>
         <p>결과: books-sso에 로그인됩니다. 브라우저는 JWT를 보지 못하고, 1회용 진입 주소만 받습니다.</p></li>
       <li><div class="part-name">2부 · 전자책 서비스에 로그인 <small>OIDC · Spring 표준 기능 · 7~11단계</small></div>
