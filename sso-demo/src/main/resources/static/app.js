@@ -454,10 +454,10 @@ function bigPictureHtml() {
       ${actor('books-service', '전자책 서비스. 회사가 아니라 books-sso에만 "누구인가"를 묻습니다.')}
     </div>
     <ol class="parts">
-      <li><div class="part-name">1부, 회사 포털이 인증하고 JWT Assertion 발급 <small>이 예제가 직접 구현, 2~6단계</small></div>
+      <li><div class="part-name">1부, 회사 포털이 인증하고 JWT Assertion 발급 <small>2~6단계</small></div>
         <div class="lane"><span>회사 포털</span><i>서명한 JWT: "우리 사용자 E1024입니다" →</i><span>books-sso</span></div>
         <p>결과: books-sso에 로그인됩니다. 브라우저는 JWT를 보지 못하고, 1회용 진입 주소만 받습니다.</p></li>
-      <li><div class="part-name">2부, 전자책 서비스에 로그인 <small>OIDC, Spring 표준 기능, 7~11단계</small></div>
+      <li><div class="part-name">2부, 전자책 서비스에 로그인 <small>OIDC, 7~11단계</small></div>
         <div class="lane"><span>books-service</span><i>"이 사람 누구인가요?" ↔ ID 토큰</i><span>books-sso</span></div>
         <p>결과: books-service에 로그인됩니다. books-sso에 이미 로그인되어 있어 비밀번호를 다시 묻지 않습니다.</p>
         <p>OAuth 2.0 인가 코드 흐름 위에 ${stdTag('oidc')}가 openid scope, nonce, ID 토큰을 더하고, ID 토큰을 어떻게 검증할지 정합니다.</p></li>
