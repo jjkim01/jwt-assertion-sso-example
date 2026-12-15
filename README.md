@@ -49,13 +49,11 @@ Spring Authorization Server는 OAuth 2.0과 OIDC의 기본 흐름을 제공하�
 
 ```mermaid
 sequenceDiagram
+  title 1부. 회사 포털이 서명한 JWT로 books-sso에 로그인
   participant U as 사용자 브라우저
   participant P as IdP<br/>company-portal
   participant S as OP<br/>books-sso
-  participant B as RP<br/>books-service
   U->>P: 1. 포털 로그인
-  rect rgba(31, 95, 214, 0.08)
-  Note over U,B: 1부: 회사 포털이 사용자를 인증하고 JWT Assertion 발급
   U->>S: 2. 바로가기 클릭 (/sso/start)
   S-->>U: nonce를 쿠키에 심고 company-portal로 보냄
   U->>P: 3. nonce를 들고 company-portal의 /sso/issue로 이동
@@ -64,9 +62,16 @@ sequenceDiagram
   P-->>U: 5. 진입 주소로 보냄
   U->>S: 6. 진입 주소 열기 (쿠키의 nonce와 JWT의 nonce 대조)
   S-->>U: books-sso에 로그인하고 books-service로 보냄
-  end
-  rect rgba(11, 122, 111, 0.08)
-  Note over U,B: 2부: 전자책 서비스에 로그인 (OAuth 2.0 인가 코드 흐름 + OIDC)
+```
+
+6단계 끝에 `books-sso`가 브라우저를 `books-service`로 보내면서 2부가 시작됩니다.
+
+```mermaid
+sequenceDiagram
+  title 2부. OAuth 2.0 인가 코드 흐름과 OIDC로 books-service에 로그인
+  participant U as 사용자 브라우저
+  participant S as OP<br/>books-sso
+  participant B as RP<br/>books-service
   U->>B: 7. 로그인 시작
   B-->>U: state, nonce, PKCE 값을 담아 books-sso로 보냄
   U->>S: 8. 인가 요청 (이미 로그인되어 화면 없이 인가 코드 발급)
@@ -74,7 +79,6 @@ sequenceDiagram
   U->>B: 9. 인가 코드 전달
   B->>S: 10. 인가 코드로 ID 토큰과 액세스 토큰 요청 (서버 간)
   B-->>U: 11. 세션 쿠키 발급
-  end
   U->>B: 12. 서비스 첫 화면
   U->>B: 13. 약관 동의 (처음 온 사용자만)
 ```
