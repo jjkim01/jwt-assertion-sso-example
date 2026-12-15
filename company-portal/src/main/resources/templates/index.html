@@ -26,7 +26,7 @@
 
 	<div th:if="${employee != null}">
 		<p class="hello"><span th:text="${employee.name}">홍길동</span>님, 안녕하세요.</p>
-		<p class="sub">사번 <span th:text="${employee.id}">E1024</span> · 제휴 서비스는 별도 가입 없이 포털 계정으로 바로 이용할 수 있습니다.</p>
+		<p class="sub">사번 <span th:text="${employee.id}">E1024</span>입니다. 제휴 서비스는 별도 가입 없이 포털 계정으로 바로 이용할 수 있습니다.</p>
 
 		<p class="section-title">추천 제휴 서비스</p>
 		<div class="featured">
@@ -40,7 +40,7 @@
 			</div>
 			<div class="go">
 				<a class="go-btn" th:href="${booksUrl}">전자책 바로가기 →</a>
-				<span class="go-to">외부 서비스로 이동 · <code th:text="${booksHost}">sso.localhost:9000</code></span>
+				<span class="go-to">외부 서비스로 이동 (<code th:text="${booksHost}">sso.localhost:9000</code>)</span>
 			</div>
 		</div>
 

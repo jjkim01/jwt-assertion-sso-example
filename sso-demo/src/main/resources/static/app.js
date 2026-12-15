@@ -55,9 +55,9 @@ const PARAM_MEANINGS = {
 };
 
 const CHECK_NAMES = {
-  unregistered_issuer: '발급자(iss) 확인', invalid_signature: '서명 확인', wrong_audience: 'aud 확인',
-  expired: '만료(exp) 확인', lifetime_too_long: '수명 확인', missing_claim: '필수 클레임 확인',
-  replayed: 'jti 재사용 확인', malformed: '형식 확인',
+  unregistered_issuer: '발급자(iss) 검증', invalid_signature: '서명 검증', wrong_audience: 'aud 검증',
+  expired: '만료(exp) 검증', lifetime_too_long: '수명 검증', missing_claim: '필수 클레임 검증',
+  replayed: 'jti 재사용 검증', malformed: '형식 검증',
 };
 
 /* key: 이 단계에서 일어나는 일을 한 문장으로. 단계 화면에서 제목 바로 아래에 크게 보인다. why: 그렇게 하는 이유 */
@@ -65,7 +65,7 @@ const STEPS = [
   { id: 'login', group: '준비', title: '포털 로그인', route: '브라우저 → {portal}', user: true,
     key: '사용자가 회사 포털에 로그인합니다.',
     why: '포털이 사용자를 인증해야 그 사용자의 JWT Assertion을 발급할 수 있습니다. 이 로그인 하나로 바깥 서비스까지 들어가는 것이 목표입니다.' },
-  { id: 'start', group: '1부 · 회사 포털이 인증하고 JWT Assertion 발급', title: '전자책 바로가기 클릭', route: '브라우저 → books-sso', user: true,
+  { id: 'start', group: '1부, 회사 포털이 인증하고 JWT Assertion 발급', title: '전자책 바로가기 클릭', route: '브라우저 → books-sso', user: true,
     key: 'books-sso는 1회용 nonce를 만들어 포털로 가는 주소와 브라우저 쿠키, 두 곳에 똑같이 넣습니다.',
     why: '두 곳에 같은 값을 두면, 나중에 진입 주소를 연 브라우저가 이 흐름을 시작한 그 브라우저인지 맞춰 볼 수 있습니다(6단계).' },
   { id: 'issue', title: 'nonce 들고 포털로', route: '브라우저 → {portal}', part: 'request',
@@ -80,7 +80,7 @@ const STEPS = [
   { id: 'enter', title: '진입 주소 열기', route: '브라우저 → books-sso',
     key: '진입 주소를 연 브라우저가 처음 시작한 그 브라우저인지 확인합니다.',
     why: '남이 받은 진입 주소를 이 브라우저가 열면 남의 계정으로 로그인될 수 있습니다(로그인 CSRF). 쿠키의 nonce가 JWT에 담겨 온 nonce와 맞아야 통과합니다.' },
-  { id: 'oidcStart', group: '2부 · 전자책 서비스에 로그인 (OIDC)', title: 'OIDC 로그인 시작', route: '브라우저 → books-service',
+  { id: 'oidcStart', group: '2부, 전자책 서비스에 로그인 (OIDC)', title: 'OIDC 로그인 시작', route: '브라우저 → books-service',
     key: 'books-service가 books-sso에 "이 사람 누구인가요?"를 묻기 시작합니다.',
     why: 'books-sso에 로그인된 것과 books-service에 로그인된 것은 다릅니다. 그래서 books-service는 OIDC로 books-sso에 물어 자기 세션을 만듭니다. OIDC는 OAuth 2.0 인가 코드 흐름 위에 openid scope, nonce, ID 토큰을 더하고, ID 토큰을 어떻게 검증할지 정합니다.' },
   { id: 'authorize', title: '인가 요청', route: '브라우저 → books-sso',
@@ -122,7 +122,7 @@ const ATTACKS = {
     list: [
       { kind: 'unknown-issuer', title: '등록되지 않은 발급자', what: 'iss를 계약하지 않은 회사로 바꿉니다.', harm: '계약하지 않은 곳이 자기 키로 JWT를 만들어 들어옵니다.', expect: 'unregistered_issuer' },
       { kind: 'alg-none', title: '서명 없는 JWT (alg: none)', what: '헤더를 none으로 바꾸고 서명을 뺍니다.', harm: '키가 없어도 아무나 JWT를 만들어 어떤 사용자로든 로그인합니다.', expect: 'invalid_signature' },
-      { kind: 'other-company-key', title: '다른 회사 키로 서명', what: 'iss는 그대로 두고 다른 회사의 키로 서명합니다(다른 회사 행세).', harm: '한 회사가 다른 회사 사용자인 척하며 그 회사 계정으로 로그인합니다.', expect: 'invalid_signature' },
+      { kind: 'other-company-key', title: '다른 회사 키로 서명', what: 'iss는 그대로 두고 다른 회사의 키로 서명합니다(다른 회사 사칭).', harm: '한 회사가 다른 회사 사용자인 척하며 그 회사 계정으로 로그인합니다.', expect: 'invalid_signature' },
       { kind: 'wrong-audience', title: '다른 서비스용 JWT', what: 'aud를 다른 서비스 주소로 바꿉니다.', harm: '다른 서비스에 보낸 JWT를 가져와 이 서비스에 로그인합니다.', expect: 'wrong_audience' },
       { kind: 'expired', title: '만료된 JWT', what: 'exp를 2분 전으로 바꿉니다.', harm: '오래전에 새어 나간 JWT도 언제까지나 쓸 수 있습니다.', expect: 'expired' },
       { kind: 'replay', title: '같은 JWT 다시 보내기', what: '가로챈 JWT를 그대로 다시 보냅니다.', harm: 'JWT를 한 번 가로챈 사람이 그 사용자로 몇 번이고 로그인합니다.', expect: 'replayed' },
@@ -296,7 +296,7 @@ function pendingStep() {
 }
 
 function save() {
-  // 한 요청이 여러 단계를 함께 채우므로(3·4·5, 9·10·11), 기록이 있는지가 아니라 실제로 지나온 단계까지를 완료로 본다
+  // 한 요청이 여러 단계를 함께 채우므로(3, 4, 5단계와 9, 10, 11단계), 기록이 있는지가 아니라 실제로 지나온 단계까지를 완료로 본다
   S.reached = Math.max(S.reached, S.cur);
   if (S.run) {
     sessionStorage.setItem('demoRun', S.run.id);
@@ -398,9 +398,9 @@ async function loadPortals() {
 function renderSide() {
   let html = '';
   if (S.run) {
-    const status = S.state === 'finished' ? '로그인 완료' : S.state === 'failed' ? '거절되어 멈춤' : `진행 중 · ${S.cur + 1} / ${STEPS.length}단계`;
+    const status = S.state === 'finished' ? '로그인 완료' : S.state === 'failed' ? '거절되어 멈춤' : `진행 중 (${S.cur + 1} / ${STEPS.length}단계)`;
     // 좁은 화면에서는 위 머리글이 스크롤로 사라지므로, 위에 붙는 단계 띠에도 사용자 선택으로 가는 버튼을 둔다
-    html += `<div class="who-run"><b>${esc(S.run.portal)} · ${esc(S.run.employee.id)} ${esc(S.run.employee.name)}</b><br>${status}
+    html += `<div class="who-run"><b>${esc(S.run.portal)}, ${esc(S.run.employee.id)} ${esc(S.run.employee.name)}</b><br>${status}
       <button type="button" class="rail-toggle" data-rail aria-expanded="${document.body.classList.contains('rail-open')}">${document.body.classList.contains('rail-open') ? '닫기' : '전체 단계'}</button>
       <button type="button" class="home-mini" data-home title="처음 화면(사용자 선택)으로 돌아갑니다">처음부터</button></div>`;
   } else {
@@ -454,10 +454,10 @@ function bigPictureHtml() {
       ${actor('books-service', '전자책 서비스. 회사가 아니라 books-sso에만 "누구인가"를 묻습니다.')}
     </div>
     <ol class="parts">
-      <li><div class="part-name">1부 · 회사 포털이 인증하고 JWT Assertion 발급 <small>이 예제가 직접 구현 · 2~6단계</small></div>
+      <li><div class="part-name">1부, 회사 포털이 인증하고 JWT Assertion 발급 <small>이 예제가 직접 구현, 2~6단계</small></div>
         <div class="lane"><span>회사 포털</span><i>서명한 JWT: "우리 사용자 E1024입니다" →</i><span>books-sso</span></div>
         <p>결과: books-sso에 로그인됩니다. 브라우저는 JWT를 보지 못하고, 1회용 진입 주소만 받습니다.</p></li>
-      <li><div class="part-name">2부 · 전자책 서비스에 로그인 <small>OIDC · Spring 표준 기능 · 7~11단계</small></div>
+      <li><div class="part-name">2부, 전자책 서비스에 로그인 <small>OIDC, Spring 표준 기능, 7~11단계</small></div>
         <div class="lane"><span>books-service</span><i>"이 사람 누구인가요?" ↔ ID 토큰</i><span>books-sso</span></div>
         <p>결과: books-service에 로그인됩니다. books-sso에 이미 로그인되어 있어 비밀번호를 다시 묻지 않습니다.</p>
         <p>OAuth 2.0 인가 코드 흐름 위에 ${stdTag('oidc')}가 openid scope, nonce, ID 토큰을 더하고, ID 토큰을 어떻게 검증할지 정합니다.</p></li>
@@ -476,7 +476,7 @@ function renderStart() {
           <span class="nm">${esc(e.name)}</span>
           <span class="mono">사번 ${esc(e.id)}</span><span class="go">이 사용자로 시작 →</span></button>`).join('');
       groups += `<section class="co-group co${i % 4}"><div class="co-head"><span class="co-name">${esc(p.code)}</span>
-          <span class="co-desc">포털 ${esc(new URL(p.url).host)} · 이 회사의 키로 JWT를 서명합니다</span></div><div class="pick">${cards}</div></section>`;
+          <span class="co-desc">포털 ${esc(new URL(p.url).host)}에서 이 회사의 키로 JWT를 서명합니다</span></div><div class="pick">${cards}</div></section>`;
     });
   }
   // 바로 시작할 수 있도록 사용자 선택을 위에 두고, 큰 그림과 참고 설명은 아래로 내린다
@@ -577,7 +577,7 @@ function claimsHtml(claims, mk, dim) {
   return JSON.stringify(claims, null, 2).split('\n').map((line) => {
     const key = line.match(/^\s*"(\w+)":/)?.[1];
     const m = line.match(/^\s*"(\w+)": (\d{9,})/);
-    const note = [CLAIM_MEANINGS[key], m && times.has(m[1]) ? fmtTime(Number(m[2])) : null].filter(Boolean).join(' · ');
+    const note = [CLAIM_MEANINGS[key], m && times.has(m[1]) ? fmtTime(Number(m[2])) : null].filter(Boolean).join(', ');
     const text = note ? `${line}   // ${note}` : line;
     const ns = key ? mk.filter(({ ref }) => asList(ref.claim).includes(key)).map((x) => x.n) : [];
     return `<span class="ln ${ns.length ? 'hl' : dim && key ? 'dim' : ''}">${esc(text)}${badges(ns)}</span>`;
@@ -589,7 +589,7 @@ function jwtHtml(t, mk = [], dim = false) {
   const names = { assertion: '포털이 서명한 JWT (assertion)', id_token: 'ID 토큰 (id_token)', access_token: '액세스 토큰 (access_token)' };
   // ID 토큰은 OIDC가 더한 것, 액세스 토큰은 OAuth 2.0이 정한 것
   const std = { id_token: 'oidc', access_token: 'oauth' }[t.label];
-  const life = t.claims.exp && t.claims.iat ? ` · 유효 시간 ${t.claims.exp - t.claims.iat}초` : '';
+  const life = t.claims.exp && t.claims.iat ? `, 유효 시간 ${t.claims.exp - t.claims.iat}초` : '';
   // 클레임이 아니라 토큰 전체를 짚는 확인 항목은 제목에 번호를 단다
   const whole = own.filter(({ ref }) => !ref.claim).map((x) => x.n);
   return `<div class="jwt${std === 'oidc' ? ' oidc' : ''}"><h4>${badges(whole)}${esc(names[t.label] || t.label)} 풀어 보기<span class="note">${esc(life)}</span>${std ? ` ${stdTag(std)}` : ''}</h4>
@@ -650,7 +650,7 @@ function checks(id) {
       const before = cookieValue(setCookie(form, 'JSESSIONID'), 'JSESSIONID');
       const after = cookieValue(setCookie(post, 'JSESSIONID'), 'JSESSIONID');
       if (before) info('로그인 화면을 열 때 CSRF 토큰을 보관하려고 세션이 먼저 생깁니다.', { side: 'res', method: 'GET', url: '/login', h: 'Set-Cookie', has: 'JSESSIONID' });
-      info('사번·비밀번호와 CSRF 토큰을 보냅니다.', { side: 'req', method: 'POST', param: ['username', 'password', '_csrf'] });
+      info('사번, 비밀번호와 CSRF 토큰을 보냅니다.', { side: 'req', method: 'POST', param: ['username', 'password', '_csrf'] });
       if (before && after) ok(before !== after, '로그인하면 그 세션 ID를 새 값으로 바꿉니다. (세션 고정 방지)', { side: 'res', method: 'POST', h: 'Set-Cookie', has: 'JSESSIONID' });
       break;
     }
@@ -784,7 +784,7 @@ function verdict(def, view) {
     where = `<b>${esc(def.check)}</b>에서 거절했습니다.`;
   }
   if (!ok) return `<div class="banner bad"><b>공격이 막히지 않았습니다.</b> 예상과 다른 응답입니다 (HTTP ${r.status}).</div>`;
-  return `<div class="banner blocked"><div class="blocked-head"><span class="blocked-tag">거절됨 · 공격 실패</span>${where}</div>${responseText(r)}</div>`;
+  return `<div class="banner blocked"><div class="blocked-head"><span class="blocked-tag">거절됨, 공격 실패</span>${where}</div>${responseText(r)}</div>`;
 }
 
 /* 서버가 돌려준 응답을 상태 줄, 형식, 본문(JSON은 들여쓰기) 그대로 보여 준다 */
@@ -839,7 +839,7 @@ function attacksHtml(id) {
       const r = st.view.result;
       const detail = [...st.view.preparation.map((e) => exchangeHtml(e)), exchangeHtml(r),
         ...(r.tokens || []).map((t) => jwtHtml(t))].join('');
-      const count = st.view.preparation.length ? `공격자가 준비한 요청 ${st.view.preparation.length}개와 공격 요청·응답` : '보낸 요청·응답과 JWT';
+      const count = st.view.preparation.length ? `공격자가 준비한 요청 ${st.view.preparation.length}개와 공격 요청과 응답` : '보낸 요청, 응답, JWT';
       result = `<div class="verdict">${verdict(def, st.view)}${changedHtml(r)}<details class="raw"><summary>참고: ${count}</summary>${detail}</details></div>`;
     }
     return `<div class="attack"><div class="attack-row"><div class="what"><b>${gloss(def.title)}</b><span>${gloss(def.what)}</span><span class="harm">통과하면: ${gloss(def.harm)}</span></div>
@@ -979,10 +979,10 @@ function urlPartsHtml(url, title) {
     return `<tr class="${src === 'oidc' ? 'oidc' : ''}"><th class="mono">${esc(k)}</th><td class="mono">${esc(val)}</td><td>${esc(m)}</td><td class="src">${stdTag(src)}</td></tr>`;
   }).join('');
   const kind = !oauthPath ? '이 예제가 정한 파라미터'
-    : u.pathname.endsWith('/authorize') ? 'OIDC 인가 요청 · OAuth 2.0 파라미터에 OIDC가 더한 값은 색으로 표시'
-      : 'OAuth 2.0 인가 응답 · 표준이 정한 파라미터';
-  return `<details class="url-parts" open><summary>${esc(title)} <span class="muted">· ${esc(kind)}</span></summary>
-    <p class="muted url-line">GET ${esc(u.host + u.pathname)} · 파라미터 ${params.length}개</p>
+    : u.pathname.endsWith('/authorize') ? 'OIDC 인가 요청, OAuth 2.0 파라미터에 OIDC가 더한 값은 색으로 표시'
+      : 'OAuth 2.0 인가 응답, 표준이 정한 파라미터';
+  return `<details class="url-parts" open><summary>${esc(title)} <span class="muted">(${esc(kind)})</span></summary>
+    <p class="muted url-line">GET ${esc(u.host + u.pathname)}, 파라미터 ${params.length}개</p>
     <table>${rows}</table><p class="muted">사용자에게는 주소창이 잠깐 바뀌는 것으로만 보이는 값입니다.</p></details>`;
 }
 
@@ -1048,7 +1048,7 @@ function navHtml() {
 function routeHtml(step) {
   const [from, to] = routeText(step).split(' → ');
   return `<div class="route"><span class="node">${esc(from)}</span><span class="arrow">→</span><span class="node">${esc(to)}</span>
-    ${step.s2s ? '<span class="tag-s2s">서버 간 · 브라우저에 안 보임</span>' : ''}</div>`;
+    ${step.s2s ? '<span class="tag-s2s">서버 간, 브라우저에 안 보임</span>' : ''}</div>`;
 }
 
 /* "state: 설명 (용어)"처럼 쓴 문장에서 앞의 이름은 굵게, 끝의 괄호 용어는 작은 꼬리표로 보여 준다 */
@@ -1117,7 +1117,7 @@ function startTimer() {
     const left = TICKET_SEC - Math.floor((Date.now() - ticketIssuedAt()) / 1000);
     el.classList.toggle('over', left <= 0);
     el.innerHTML = left > 0
-      ? `<b>진입 주소 남은 시간 ${mmss(left)}</b> · 6단계(진입 주소 열기)까지 가야 합니다.
+      ? `<b>진입 주소 남은 시간 ${mmss(left)}</b>. 6단계(진입 주소 열기)까지 가야 합니다.
         <span class="timer-note">실제 서비스는 60초 정도로 짧게 두어 새어 나간 주소가 쓰일 틈을 줄입니다.<br>이 시연은 설명을 읽을 수 있게 ${TICKET_SEC / 60}분으로 늘려 두었습니다.</span>`
       : '진입 주소가 만료됐습니다. 이대로 6단계로 가면 거절되는 것을 볼 수 있습니다.';
     if (left <= 0) clearInterval(timerId);
@@ -1141,7 +1141,7 @@ function renderStep() {
 
   $('#main').innerHTML = `
     <div class="step-head">
-      <div class="pos">${S.cur + 1} / ${STEPS.length}단계 · ${esc(groupOf(S.cur))}</div>
+      <div class="pos">${S.cur + 1} / ${STEPS.length}단계, ${esc(groupOf(S.cur))}</div>
       <h2>${esc(step.title)}</h2>
       ${routeHtml(step)}
     </div>
@@ -1221,7 +1221,7 @@ function renderRef(items = stepItems()) {
     <div class="ref-head"><button type="button" class="ref-close" data-ref-close>닫기</button><span class="eyebrow">근거 데이터</span><h3>이 단계에서 실제로 오간 데이터</h3>
       <p>번호가 붙은 곳만 보면 됩니다. 흐린 줄은 함께 오간 나머지 내용입니다. 탭 옆 번호는 그 탭에 있는 근거입니다.</p></div>
     <div class="tabs" role="tablist">
-      ${tab('ex', '요청·응답')}${tab('jwt', 'JWT', !tokens.length)}${tab('jar', '쿠키')}
+      ${tab('ex', '요청과 응답')}${tab('jwt', 'JWT', !tokens.length)}${tab('jar', '쿠키')}
     </div>
     <div class="tab-body">${body}</div>`;
   $('#ref').querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { S.tab = b.dataset.tab; renderRef(); }));

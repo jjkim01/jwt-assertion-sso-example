@@ -20,7 +20,7 @@ body { margin: 0; }
 button { font: inherit; cursor: pointer; }
 code, pre, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
 
-/* 정보 위계: 왼쪽 레일(어디쯤인가) · 가운데(지금 꼭 읽을 것과 할 일) · 오른쪽(필요할 때만 보는 참고 자료) */
+/* 정보 위계: 왼쪽 레일(어디쯤인가), 가운데(지금 꼭 읽을 것과 할 일), 오른쪽(필요할 때만 보는 참고 자료) */
 :root { --top-h: 56px; --rail-w: 264px; }
 .top { border-bottom: 1px solid var(--line); background: var(--bg); position: sticky; top: 0; z-index: 6; height: var(--top-h); }
 .top-inner { height: 100%; padding: 0 24px; display: flex; gap: 16px; align-items: center; }
@@ -153,7 +153,7 @@ body:not(.stepping) .ref { display: none; }
 .json-body > .mk { position: absolute; top: 6px; right: 0; z-index: 1; }
 .json-body pre.body { margin: 0; }
 
-/* 직원 시점 장면이 들어가 본문이 길어져도 이전·다음 버튼이 늘 보이도록 화면 아래에 붙인다 */
+/* 직원 시점 장면이 들어가 본문이 길어져도 이전, 다음 버튼이 늘 보이도록 화면 아래에 붙인다 */
 .nav { display: flex; gap: 10px; align-items: center; margin: 24px 0 8px; flex-wrap: wrap;
   position: sticky; bottom: 0; z-index: 4; background: var(--bg); padding: 12px 0; box-shadow: 0 -10px 12px -12px rgba(0, 0, 0, .25); }
 .btn { border: 1px solid var(--line); background: var(--bg); color: var(--fg); border-radius: 8px; padding: 9px 14px; }
