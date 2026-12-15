@@ -89,7 +89,7 @@ const STEPS = [
   { id: 'callback', title: '인가 코드 전달', route: '브라우저 → books-service', part: 'request',
     key: '브라우저가 인가 코드를 books-service에 넘깁니다.',
     why: 'books-service는 state가 자기가 보낸 값과 같은지 보고, 다른 곳에서 만든 응답을 끼워 넣지 못하게 합니다.' },
-  { id: 'token', title: '토큰 교환', route: 'books-service 서버 → books-sso', s2s: true,
+  { id: 'token', title: '토큰 요청', route: 'books-service 서버 → books-sso', s2s: true,
     key: '인가 코드를 토큰으로 바꿉니다.',
     why: '인가 코드는 브라우저 주소에 실려 새어 나갈 수 있습니다. 그래서 books-service만 아는 클라이언트 비밀과 code_verifier가 함께 있어야 토큰을 줍니다.' },
   { id: 'session', title: '세션 쿠키 발급', route: 'books-service → 브라우저', part: 'response',
@@ -450,7 +450,7 @@ function bigPictureHtml() {
     <div class="actors">
       ${actor('브라우저', '사용자가 쓰는 브라우저. 서버들 사이를 오가며 주소와 쿠키를 나릅니다.')}
       ${actor('회사 포털', '사용자를 아는 곳. 사용자를 인증하고, 그 신원을 담은 JWT Assertion을 서명해 발급합니다.')}
-      ${actor('books-sso', '전자책 회사의 인증 서버. Assertion을 검증하고 사용자를 로그인시킵니다.')}
+      ${actor('books-sso', '전자책 회사의 인가 서버. Assertion을 검증하고 사용자를 로그인시킵니다.')}
       ${actor('books-service', '전자책 서비스. 회사가 아니라 books-sso에만 "누구인가"를 묻습니다.')}
     </div>
     <ol class="parts">

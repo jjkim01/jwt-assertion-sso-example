@@ -23,7 +23,7 @@ Java 21, Spring Boot 4, Spring Security 7, Spring Authorization Server, MySQL
 괄호 안은 SSO 아키텍처에서 일반적으로 쓰는 역할 명칭입니다.
 
 - **`company-portal`**: 사용자 계정과 로그인을 관리하는 고객사 포털로, 로그인한 사용자의 정보를 서명된 JWT로 보냅니다. 예제에서는 같은 코드를 설정만 바꿔 company-a, company-b 두 회사로 띄웁니다. (IdP, Identity Provider)
-- **`books-sso`**: 고객사 포털이 보낸 JWT를 검증하고 전자책 서비스 로그인으로 이어 주는 중간 인증 서버입니다. `books-service`에는 ID 토큰을 발급하는 OpenID Provider(OP)이기도 합니다. (Identity Broker)
+- **`books-sso`**: 고객사 포털이 보낸 JWT를 검증하고 전자책 서비스 로그인으로 이어 주는 중간 인가 서버입니다. `books-service`에는 ID 토큰을 발급하는 OpenID Provider(OP)이기도 합니다. (Identity Broker)
 - **`books-service`**: 사용자가 실제로 쓰는 전자책 서비스로, `books-sso`를 거쳐 표준 OIDC로 로그인합니다.
 - **`sso-demo`**: 로그인 흐름을 단계별로 보여 주는 시연 서비스입니다. 브라우저 역할을 하며 세 서비스에 실제 요청을 보냅니다.
 
@@ -35,7 +35,7 @@ Spring Authorization Server는 OAuth 2.0과 OIDC의 기본 흐름을 제공하�
 - **`aud`, `exp`, `jti` 검증으로 오용과 재전송 차단**: `aud`(이 JWT를 받을 곳), `exp`(만료 시각), `jti`(JWT마다 다른 고유 값)를 확인합니다. 다른 곳으로 가야 할 JWT, 만료된 JWT, 만료 시각이 60초보다 먼 JWT, 이미 한 번 쓴 JWT는 거부합니다.
 - **발급자와 서명 키 바인딩**: JWT의 `iss`(발급한 회사)로 회사를 찾고, 그 회사에 등록된 공개키로만 서명을 확인합니다. 그래서 한 회사가 다른 회사 이름으로 JWT를 보내도 통과하지 못합니다.
 - **`nonce`로 로그인 CSRF 방지**: 로그인 CSRF는 공격자가 다른 사람의 브라우저를 공격자 계정으로 로그인시키는 공격입니다. `books-sso`가 흐름을 시작할 때 브라우저에 일회용 값(`nonce`)을 심고, 진입 주소를 열 때 JWT에 담겨 온 값과 같은지 확인합니다.
-- **서버 간 토큰 교환**: 고객사가 서명한 JWT와 2부에서 받는 ID 토큰, 액세스 토큰은 서버끼리만 주고받고, 브라우저에는 한 번만 쓸 수 있는 진입 주소만 넘깁니다. 그래서 토큰이 주소창이나 브라우저 기록에 남지 않습니다. 받은 토큰은 `books-service` 서버에만 두고, 브라우저와는 HttpOnly 세션 쿠키를 쓰는 세션 기반 로그인으로 이어집니다.
+- **서버 간 토큰 전달**: 고객사가 서명한 JWT와 2부에서 받는 ID 토큰, 액세스 토큰은 서버끼리만 주고받고, 브라우저에는 한 번만 쓸 수 있는 진입 주소만 넘깁니다. 그래서 토큰이 주소창이나 브라우저 기록에 남지 않습니다. 받은 토큰은 `books-service` 서버에만 두고, 브라우저와는 HttpOnly 세션 쿠키를 쓰는 세션 기반 로그인으로 이어집니다.
 - **표준 OIDC 로그인**: `books-service`는 OAuth 2.0 인가 코드 흐름(PKCE 포함) 위에 OIDC가 더한 `openid` scope, `nonce`, ID 토큰으로 로그인합니다. ID 토큰의 서명, `iss`, `aud`, `exp`, `nonce`는 Spring Security가 [OIDC Core](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation) 규칙대로 확인하고, 함께 받은 액세스 토큰은 로그인에 쓰지 않습니다. 시연 화면에서는 OIDC가 OAuth 2.0에 더한 부분을 같은 색으로 강조합니다.
 - **최초 로그인 시 자동 계정 생성(JIT 프로비저닝)**: 사용자 명단을 미리 받지 않고, 사용자가 처음 들어올 때 `iss`와 `sub`를 묶어 계정을 만듭니다. 개인정보 처리 동의는 회사가 대신할 수 없어서, 이때 `books-service`가 사용자에게 약관과 마케팅 동의를 한 번 받습니다.
 
@@ -72,7 +72,7 @@ sequenceDiagram
   U->>S: 8. 인가 요청 (이미 로그인되어 화면 없이 인가 코드 발급)
   S-->>U: 8. 인가 코드를 담아 books-service로 보냄
   U->>B: 9. 인가 코드 전달
-  B->>S: 10. 인가 코드를 ID 토큰과 액세스 토큰으로 교환 (서버 간)
+  B->>S: 10. 인가 코드로 ID 토큰과 액세스 토큰 요청 (서버 간)
   B-->>U: 11. 세션 쿠키 발급
   end
   U->>B: 12. 서비스 첫 화면 (처음 온 사용자는 13. 약관 동의)

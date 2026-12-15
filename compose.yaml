@@ -2,7 +2,7 @@
 # 브라우저는 *.localhost 주소로 접속하고(브라우저가 127.0.0.1로 풀어 준다), 컨테이너끼리는 서비스 이름으로 접속한다.
 # 비밀번호와 클라이언트 비밀값은 로컬 예제용 고정값이다.
 # 시연 서비스(sso-demo)가 브라우저 역할을 하므로, 브라우저 주소(*.localhost)를 네트워크 별칭으로 각 서비스에 붙인다.
-# 서버 간 요청(JWT 전달, 토큰 교환)은 시연 화면에 보이도록 sso-demo의 중계 주소를 거쳐 books-sso로 간다.
+# 서버 간 요청(JWT 전달, 토큰 요청)은 시연 화면에 보이도록 sso-demo의 중계 주소를 거쳐 books-sso로 간다.
 name: jwt-assertion-sso-example
 
 x-company-portal: &company-portal
