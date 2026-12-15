@@ -60,48 +60,50 @@ const CHECK_NAMES = {
   replayed: 'jti 재사용 검증', malformed: '형식 검증',
 };
 
-/* key: 이 단계에서 일어나는 일을 한 문장으로. 단계 화면에서 제목 바로 아래에 크게 보인다. why: 그렇게 하는 이유 */
+/* n: README 흐름도의 화살표 번호. 시연의 한 단계는 요청과 응답 한 쌍이라 번호 둘을 묶는다.
+ * key: 이 단계에서 일어나는 일을 한 문장으로. 단계 화면에서 제목 바로 아래에 크게 보인다. why: 그렇게 하는 이유 */
 const STEPS = [
-  { id: 'login', group: '준비', title: '포털 로그인', route: '브라우저 → {portal}', user: true,
+  { id: 'login', n: '1~2', group: '준비', title: '포털 로그인', route: '브라우저 → {portal}', user: true,
     key: '사용자가 회사 포털에 로그인합니다.',
     why: '포털이 사용자를 인증해야 그 사용자의 JWT Assertion을 발급할 수 있습니다. 이 로그인 하나로 바깥 서비스까지 들어가는 것이 목표입니다.' },
-  { id: 'start', group: '1부, 회사 포털이 인증하고 JWT Assertion 발급', title: '전자책 바로가기 클릭', route: '브라우저 → books-sso', user: true,
+  { id: 'start', n: '3~4', group: '1부, 회사 포털이 인증하고 JWT Assertion 발급', title: '전자책 바로가기 클릭', route: '브라우저 → books-sso', user: true,
     key: 'books-sso는 1회용 nonce를 만들어 포털로 가는 주소와 브라우저 쿠키, 두 곳에 똑같이 넣습니다.',
-    why: '두 곳에 같은 값을 두면, 나중에 진입 주소를 연 브라우저가 이 흐름을 시작한 그 브라우저인지 맞춰 볼 수 있습니다(6단계).' },
-  { id: 'issue', title: 'nonce 들고 포털로', route: '브라우저 → {portal}', part: 'request',
+    why: '두 곳에 같은 값을 두면, 나중에 진입 주소를 연 브라우저가 이 흐름을 시작한 그 브라우저인지 맞춰 볼 수 있습니다(9~10단계).' },
+  { id: 'issue', n: '5', title: 'nonce 들고 포털로', route: '브라우저 → {portal}', part: 'request',
     key: '브라우저가 nonce를 들고 포털로 갑니다.',
     why: '포털은 이 nonce를 JWT에 넣어, 이 Assertion이 어느 로그인 시도를 위한 것인지 묶어 둡니다.' },
-  { id: 'assertion', title: 'JWT 전달', route: '{portal} 서버 → books-sso', s2s: true,
+  { id: 'assertion', n: '6~7', title: 'JWT 전달', route: '{portal} 서버 → books-sso', s2s: true,
     key: '포털 서버가 서명한 JWT를 books-sso에 직접 보냅니다.',
     why: 'JWT가 브라우저를 거치면 주소, 방문 기록, 확장 프로그램에 남아 가로채일 수 있습니다. 서버끼리 보내 브라우저에는 보이지 않게 합니다.' },
-  { id: 'toEntry', title: '진입 주소로 보냄', route: '{portal} → 브라우저', part: 'response',
+  { id: 'toEntry', n: '8', title: '진입 주소로 보냄', route: '{portal} → 브라우저', part: 'response',
     key: '브라우저는 토큰이 아니라 1회용 진입 주소만 받습니다.',
     why: '진입 주소는 한 번만, 짧은 시간 안에만 쓸 수 있어 새어 나가도 다른 사람이 쓰기 어렵습니다.' },
-  { id: 'enter', title: '진입 주소 열기', route: '브라우저 → books-sso',
+  { id: 'enter', n: '9~10', title: '진입 주소 열기', route: '브라우저 → books-sso',
     key: '진입 주소를 연 브라우저가 처음 시작한 그 브라우저인지 확인합니다.',
     why: '남이 받은 진입 주소를 이 브라우저가 열면 남의 계정으로 로그인될 수 있습니다(로그인 CSRF). 쿠키의 nonce가 JWT에 담겨 온 nonce와 맞아야 통과합니다.' },
-  { id: 'oidcStart', group: '2부, 전자책 서비스에 로그인 (OIDC)', title: 'OIDC 로그인 시작', route: '브라우저 → books-service',
+  { id: 'oidcStart', n: '11~12', group: '2부, 전자책 서비스에 로그인 (OIDC)', title: 'OIDC 로그인 시작', route: '브라우저 → books-service',
     key: 'books-service가 books-sso에 "이 사람 누구인가요?"를 묻기 시작합니다.',
     why: 'books-sso에 로그인된 것과 books-service에 로그인된 것은 다릅니다. 그래서 books-service는 OIDC로 books-sso에 물어 자기 세션을 만듭니다. OIDC는 OAuth 2.0 인가 코드 흐름 위에 openid scope, nonce, ID 토큰을 더하고, ID 토큰을 어떻게 검증할지 정합니다.' },
-  { id: 'authorize', title: '인가 요청', route: '브라우저 → books-sso',
+  { id: 'authorize', n: '13~14', title: '인가 요청', route: '브라우저 → books-sso',
     key: 'books-sso는 이미 로그인된 사용자에게 바로 인가 코드를 줍니다.',
     why: 'books-sso 세션이 이미 있어 비밀번호를 다시 묻지 않습니다. 이것이 한 번 로그인으로 여러 서비스에 들어가는 SSO입니다.' },
-  { id: 'callback', title: '인가 코드 전달', route: '브라우저 → books-service', part: 'request',
+  { id: 'callback', n: '15', title: '인가 코드 전달', route: '브라우저 → books-service', part: 'request',
     key: '브라우저가 인가 코드를 books-service에 넘깁니다.',
     why: 'books-service는 state가 자기가 보낸 값과 같은지 보고, 다른 곳에서 만든 응답을 끼워 넣지 못하게 합니다.' },
-  { id: 'token', title: '토큰 요청', route: 'books-service 서버 → books-sso', s2s: true,
+  { id: 'token', n: '16~17', title: '토큰 요청', route: 'books-service 서버 → books-sso', s2s: true,
     key: '인가 코드를 토큰으로 바꿉니다.',
     why: '인가 코드는 브라우저 주소에 실려 새어 나갈 수 있습니다. 그래서 books-service만 아는 클라이언트 비밀과 code_verifier가 함께 있어야 토큰을 줍니다.' },
-  { id: 'session', title: '세션 쿠키 발급', route: 'books-service → 브라우저', part: 'response',
+  { id: 'session', n: '18', title: '세션 쿠키 발급', route: 'books-service → 브라우저', part: 'response',
     key: '로그인이 끝났습니다. 브라우저에는 세션 쿠키만 남습니다.',
     why: '토큰은 서버 세션에만 두고 브라우저에는 세션 ID만 줍니다. 브라우저에서 돌아가는 스크립트가 토큰을 훔칠 수 없습니다.' },
-  { id: 'home', group: '서비스 이용', title: '서비스 첫 화면', route: '브라우저 → books-service',
+  { id: 'home', n: '19~20', group: '서비스 이용', title: '서비스 첫 화면', route: '브라우저 → books-service',
     key: '로그인한 사용자로 서비스 첫 화면을 엽니다.',
     why: '이제부터는 세션 쿠키만으로 로그인 상태가 이어집니다. 실제 서비스에서는 이미 동의한 사용자라면 여기서 바로 "내 서재"를 봅니다.' },
-  { id: 'consent', title: '약관 동의', route: '브라우저 → books-service', user: true,
+  { id: 'consent', n: '21~22', title: '약관 동의', route: '브라우저 → books-service', user: true,
     key: '전자책 서비스가 사용자에게 개인정보 처리 동의를 직접 받습니다.',
     why: '회사는 사용자가 누구인지 인증할 수 있지만, 전자책 회사가 개인정보를 처리하는 데 대한 동의는 본인만 할 수 있습니다. 실제 서비스는 처음 한 번만 묻지만, 이 시연은 매번 처음 들어온 것처럼 보이도록 로그인을 마치면 동의를 철회해 둡니다.' },
 ];
+const TOTAL = STEPS[STEPS.length - 1].n.split('~').pop();
 const INDEX = Object.fromEntries(STEPS.map((s, i) => [s.id, i]));
 
 /* 브라우저 요청 경로 → 그 요청이 채우는 단계. 단계가 셋이면 [요청, 서버 간 요청, 응답] */
@@ -180,7 +182,7 @@ const GLOSSARY = {
   'JWT': '서명된 JSON 토큰. 내용(클레임)은 누구나 읽을 수 있지만, 서명 덕분에 한 글자라도 고치면 검증에서 걸린다.',
   'JWT Assertion': '"이 사람은 우리 사용자 E1024입니다"처럼 회사가 인증한 사용자의 신원을 담아 서명한 JWT. 이 예제에서는 회사 포털이 서명해 books-sso에 보낸다.',
   'nonce': '한 번만 쓰는 무작위 값. 앞뒤 요청이 같은 흐름에 속하는지 맞춰 볼 때 쓴다.',
-  'SSO_NONCE': 'books-sso가 2단계에서 브라우저에 심는 nonce 쿠키. 진입 주소(/sso/enter)를 열 때만 실린다. 실제로는 몇 분이면 충분하지만 이 시연은 15분 동안 남긴다.',
+  'SSO_NONCE': 'books-sso가 3~4단계에서 브라우저에 심는 nonce 쿠키. 진입 주소(/sso/enter)를 열 때만 실린다. 실제로는 몇 분이면 충분하지만 이 시연은 15분 동안 남긴다.',
   'iss': '발급자(issuer). JWT를 만든 쪽을 가리키는 이름이다. 접속 주소가 아니라 식별용 이름이라 실제 포털 주소(company-a.localhost:8081)와 달라도 된다.',
   'aud': '받을 곳(audience). 이 JWT를 받아야 하는 서비스. 다른 서비스로 가면 거절한다.',
   'exp': '만료 시각(expiration). 이 시각이 지나면 JWT를 받지 않는다.',
@@ -296,7 +298,7 @@ function pendingStep() {
 }
 
 function save() {
-  // 한 요청이 여러 단계를 함께 채우므로(3, 4, 5단계와 9, 10, 11단계), 기록이 있는지가 아니라 실제로 지나온 단계까지를 완료로 본다
+  // 한 요청이 여러 단계를 함께 채우므로(5, 6~7, 8단계와 15, 16~17, 18단계), 기록이 있는지가 아니라 실제로 지나온 단계까지를 완료로 본다
   S.reached = Math.max(S.reached, S.cur);
   if (S.run) {
     sessionStorage.setItem('demoRun', S.run.id);
@@ -398,7 +400,7 @@ async function loadPortals() {
 function renderSide() {
   let html = '';
   if (S.run) {
-    const status = S.state === 'finished' ? '로그인 완료' : S.state === 'failed' ? '거절되어 멈춤' : `진행 중 (${S.cur + 1} / ${STEPS.length}단계)`;
+    const status = S.state === 'finished' ? '로그인 완료' : S.state === 'failed' ? '거절되어 멈춤' : `진행 중 (${STEPS[S.cur].n} / ${TOTAL}단계)`;
     // 좁은 화면에서는 위 머리글이 스크롤로 사라지므로, 위에 붙는 단계 띠에도 사용자 선택으로 가는 버튼을 둔다
     html += `<div class="who-run"><b>${esc(S.run.portal)}, ${esc(S.run.employee.id)} ${esc(S.run.employee.name)}</b><br>${status}
       <button type="button" class="rail-toggle" data-rail aria-expanded="${document.body.classList.contains('rail-open')}">${document.body.classList.contains('rail-open') ? '닫기' : '전체 단계'}</button>
@@ -419,7 +421,7 @@ function renderSide() {
     const label = s.id === 'consent' && S.state === 'finished' && !d ? '이미 동의해 건너뜀' : routeText(s);
     const clickable = !!d && i <= S.reached;
     html += `<li><button type="button" class="step-item ${cls}" data-i="${i}" ${clickable ? '' : 'disabled'} ${i === S.cur ? 'aria-current="step"' : ''}>
-      <span class="num">${cls.includes('failed') ? '✕' : i + 1}</span>
+      <span class="num">${cls.includes('failed') ? '✕' : s.n}</span>
       <span><span class="t">${esc(s.title)}${s.s2s ? '<span class="tag-s2s">서버 간</span>' : ''}${s.user ? '<span class="tag-user">사용자 행동</span>' : ''}</span><span class="w">${esc(label)}</span></span></button></li>`;
   });
   html += '</ul><div class="side-legend"><span class="tag-user">사용자 행동</span> 사용자가 직접 입력하거나 누르는 단계입니다. 나머지는 브라우저가 알아서 이동합니다.<br><span class="tag-s2s">서버 간</span> 서버끼리 주고받아 브라우저에는 보이지 않는 요청입니다. 시연 서비스가 중계하며 기록합니다.</div>';
@@ -454,10 +456,10 @@ function bigPictureHtml() {
       ${actor('books-service', '전자책 서비스. 회사가 아니라 books-sso에만 "누구인가"를 묻습니다.')}
     </div>
     <ol class="parts">
-      <li><div class="part-name">1부, 회사 포털이 인증하고 JWT Assertion 발급 <small>2~6단계</small></div>
+      <li><div class="part-name">1부, 회사 포털이 인증하고 JWT Assertion 발급 <small>3~10단계</small></div>
         <div class="lane"><span>회사 포털</span><i>서명한 JWT: "우리 사용자 E1024입니다" →</i><span>books-sso</span></div>
         <p>결과: books-sso에 로그인됩니다. 브라우저는 JWT를 보지 못하고, 1회용 진입 주소만 받습니다.</p></li>
-      <li><div class="part-name">2부, 전자책 서비스에 로그인 <small>OIDC, 7~11단계</small></div>
+      <li><div class="part-name">2부, 전자책 서비스에 로그인 <small>OIDC, 11~18단계</small></div>
         <div class="lane"><span>books-service</span><i>"이 사람 누구인가요?" ↔ ID 토큰</i><span>books-sso</span></div>
         <p>결과: books-service에 로그인됩니다. books-sso에 이미 로그인되어 있어 비밀번호를 다시 묻지 않습니다.</p>
         <p>OAuth 2.0 인가 코드 흐름 위에 ${stdTag('oidc')}가 openid scope, nonce, ID 토큰을 더하고, ID 토큰을 어떻게 검증할지 정합니다.</p></li>
@@ -680,7 +682,7 @@ function checks(id) {
         const received = timeOf(s);
         ok(!received || t.claims.exp * 1000 - received <= 70_000, 'exp는 받은 때부터 60초 안이어야 합니다.', { tab: 'jwt', claim: 'exp' });
         info('jti가 이미 쓴 값이면 거절합니다. 포털은 JWT마다 새 값을 넣습니다.', { tab: 'jwt', claim: 'jti' });
-        ok(t.claims.nonce === startNonce, 'nonce는 2단계에서 만든 값과 같습니다. 6단계에서 쿠키와 맞춰 보려고 보관합니다.', { tab: 'jwt', claim: 'nonce' });
+        ok(t.claims.nonce === startNonce, 'nonce는 3~4단계에서 만든 값과 같습니다. 9~10단계에서 쿠키와 맞춰 보려고 보관합니다.', { tab: 'jwt', claim: 'nonce' });
       }
       if (s) {
         const entry = (() => { try { return JSON.parse(s.responseBody).entry_url; } catch { return null; } })();
@@ -698,7 +700,7 @@ function checks(id) {
     }
     case 'enter': {
       const cookie = reqHeader(ex, 'Cookie') || '';
-      info('ticket을 쓴 것으로 처리하고, 4단계에서 보관한 JWT 내용을 꺼냅니다.', { query: 'ticket' });
+      info('ticket을 쓴 것으로 처리하고, 6~7단계에서 보관한 JWT 내용을 꺼냅니다.', { query: 'ticket' });
       ok(cookie.includes('SSO_NONCE='), '보내온 SSO_NONCE 쿠키를 JWT의 nonce와 비교합니다.', { side: 'req', h: 'Cookie' });
       ok((setCookie(ex, 'SSO_NONCE') || '').includes('Max-Age=0'), 'SSO_NONCE는 결과와 상관없이 바로 지워 다시 쓸 수 없습니다.', { side: 'res', h: 'Set-Cookie', has: 'SSO_NONCE' });
       if (ex.status === 302) ok(!!setCookie(ex, 'JSESSIONID'), '같으면 books-sso 로그인 세션을 만듭니다.', { side: 'res', h: 'Set-Cookie', has: 'JSESSIONID' });
@@ -735,7 +737,7 @@ function checks(id) {
         oidcItem();
         info('books-service는 ID 토큰의 서명과 iss, aud, exp를 OIDC 규칙대로 확인한 뒤에만 로그인시킵니다.', { tab: 'jwt', label: 'id_token', claim: ['iss', 'aud', 'exp'] });
         oidcItem();
-        ok(idt.claims.nonce === param(oidcLoc, 'nonce'), 'ID 토큰의 nonce가 7단계 값과 같습니다.', { tab: 'jwt', label: 'id_token', claim: 'nonce' });
+        ok(idt.claims.nonce === param(oidcLoc, 'nonce'), 'ID 토큰의 nonce가 11~12단계 값과 같습니다.', { tab: 'jwt', label: 'id_token', claim: 'nonce' });
         oidcItem();
         info(`ID 토큰의 sub에는 사번 대신 books-sso가 회사와 사번 쌍마다 만든 계정 ID가 들어갑니다. 그래서 다른 회사에 같은 사번(${S.run.employee.id})이 있어도 다른 계정이 됩니다.`, { tab: 'jwt', label: 'id_token', claim: 'sub' });
       }
@@ -1092,7 +1094,7 @@ function failureItems(id) {
     }
   } else if (id === 'enter' && ex.status === 403) {
     const s = secs(timeOf(S.data.start?.exchanges[0]));
-    if (s != null && s > NONCE_SEC) add(`SSO_NONCE 쿠키는 ${NONCE_SEC / 60}분 동안만 남습니다. 2단계에서 받고 ${mmss(s)}가 지나 쿠키가 사라졌습니다.`);
+    if (s != null && s > NONCE_SEC) add(`SSO_NONCE 쿠키는 ${NONCE_SEC / 60}분 동안만 남습니다. 3~4단계에서 받고 ${mmss(s)}가 지나 쿠키가 사라졌습니다.`);
     else add('이 브라우저의 SSO_NONCE 쿠키가 JWT에 담긴 nonce와 다릅니다.', [{ side: 'req', h: 'Cookie' }]);
   } else {
     add('응답 본문에 서버가 밝힌 거절 이유가 있습니다.');
@@ -1102,7 +1104,7 @@ function failureItems(id) {
   return out;
 }
 
-/* 진입 주소를 받은 뒤 열기 전까지(4, 5단계) 남은 시간을 보여 준다 */
+/* 진입 주소를 받은 뒤 열기 전까지(6~8단계) 남은 시간을 보여 준다 */
 function timerHtml(step) {
   if (!['assertion', 'toEntry'].includes(step.id) || S.data.enter || S.state !== 'continue' || !ticketIssuedAt()) return '';
   return '<p class="timer" id="timer"></p>';
@@ -1117,9 +1119,9 @@ function startTimer() {
     const left = TICKET_SEC - Math.floor((Date.now() - ticketIssuedAt()) / 1000);
     el.classList.toggle('over', left <= 0);
     el.innerHTML = left > 0
-      ? `<b>진입 주소 남은 시간 ${mmss(left)}</b>. 6단계(진입 주소 열기)까지 가야 합니다.
+      ? `<b>진입 주소 남은 시간 ${mmss(left)}</b>. 9~10단계(진입 주소 열기)까지 가야 합니다.
         <span class="timer-note">실제 서비스는 60초 정도로 짧게 두어 새어 나간 주소가 쓰일 틈을 줄입니다.<br>이 시연은 설명을 읽을 수 있게 ${TICKET_SEC / 60}분으로 늘려 두었습니다.</span>`
-      : '진입 주소가 만료됐습니다. 이대로 6단계로 가면 거절되는 것을 볼 수 있습니다.';
+      : '진입 주소가 만료됐습니다. 이대로 9~10단계로 가면 거절되는 것을 볼 수 있습니다.';
     if (left <= 0) clearInterval(timerId);
   };
   tick();
@@ -1141,7 +1143,7 @@ function renderStep() {
 
   $('#main').innerHTML = `
     <div class="step-head">
-      <div class="pos">${S.cur + 1} / ${STEPS.length}단계, ${esc(groupOf(S.cur))}</div>
+      <div class="pos">${step.n} / ${TOTAL}단계, ${esc(groupOf(S.cur))}</div>
       <h2>${esc(step.title)}</h2>
       ${routeHtml(step)}
     </div>

@@ -48,9 +48,9 @@ body:not(.stepping) .ref { display: none; }
 .who-run b { font-size: 14px; }
 .group { font-size: 12px; color: var(--muted); margin: 10px 0 2px; font-weight: 600; }
 .steps { list-style: none; margin: 0; padding: 0; }
-.step-item { display: grid; grid-template-columns: 26px 1fr; gap: 8px; width: 100%; text-align: left; background: none;
+.step-item { display: grid; grid-template-columns: 50px 1fr; gap: 8px; width: 100%; text-align: left; background: none;
   border: 0; border-radius: 6px; padding: 3px 8px; color: var(--muted); align-items: start; line-height: 1.35; }
-.step-item .num { width: 21px; height: 21px; border-radius: 50%; border: 1.5px solid var(--line); display: grid; place-items: center;
+.step-item .num { justify-self: start; min-width: 21px; height: 21px; padding: 0 5px; box-sizing: border-box; border-radius: 11px; border: 1.5px solid var(--line); display: grid; place-items: center;
   font-size: 12px; font-weight: 600; margin-top: 1px; }
 .step-item .t { display: block; font-size: 14px; color: var(--muted); }
 .step-item .w { display: block; font-size: 11.5px; }
