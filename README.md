@@ -98,7 +98,7 @@ sequenceDiagram
 
 서버 간 요청(4, 10단계)은 시연 화면에 보이도록 `sso-demo`를 거쳐 `books-sso`로 갑니다. 중계는 요청과 응답을 바꾸지 않습니다.
 
-## 연동하는 고객사가 할 일
+## 고객사 연동 방법
 
 예제의 `company-portal`이 아래 내용을 구현한 고객사 포털입니다. 주소와 값은 예제 기준입니다.
 
@@ -133,7 +133,7 @@ sequenceDiagram
 
    JWT가 거절되면 `400` 응답 `{"error": "invalid_grant", "error_description": "expired"}`의 `error_description`에서 이유를 확인합니다. 이유는 `malformed`(JWT 형식이 아니거나 값이 128자보다 긺), `unregistered_issuer`, `invalid_signature`, `wrong_audience`, `expired`, `lifetime_too_long`, `missing_claim`, `replayed` 중 하나입니다.
 
-## 시작하기
+## 실행 방법
 
 ```bash
 docker compose up -d --build
