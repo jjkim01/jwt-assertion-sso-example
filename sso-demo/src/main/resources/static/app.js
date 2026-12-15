@@ -63,43 +63,43 @@ const CHECK_NAMES = {
 /* n: README 흐름도의 화살표 번호. 시연의 한 단계는 요청과 응답 한 쌍이라 번호 둘을 묶는다.
  * key: 이 단계에서 일어나는 일을 한 문장으로. 단계 화면에서 제목 바로 아래에 크게 보인다. why: 그렇게 하는 이유 */
 const STEPS = [
-  { id: 'login', n: '1~2', group: '준비', title: '포털 로그인', route: '브라우저 → {portal}', user: true,
+  { id: 'login', n: '1~2', group: '준비', title: '사용자가 포털에 로그인', route: '브라우저 → {portal}', user: true,
     key: '사용자가 회사 포털에 로그인합니다.',
     why: '포털이 사용자를 인증해야 그 사용자의 JWT Assertion을 발급할 수 있습니다. 이 로그인 하나로 바깥 서비스까지 들어가는 것이 목표입니다.' },
-  { id: 'start', n: '3~4', group: '1부, books-sso에 로그인', title: '전자책 바로가기 클릭', route: '브라우저 → books-sso', user: true,
+  { id: 'start', n: '3~4', group: '1부, books-sso에 로그인', title: '사용자가 전자책 바로가기 클릭', route: '브라우저 → books-sso', user: true,
     key: 'books-sso는 1회용 nonce를 만들어 포털로 가는 주소와 브라우저 쿠키, 두 곳에 똑같이 넣습니다.',
     why: '두 곳에 같은 값을 두면, 나중에 진입 주소를 연 브라우저가 이 흐름을 시작한 그 브라우저인지 맞춰 볼 수 있습니다(9~10단계).' },
-  { id: 'issue', n: '5', title: 'nonce 들고 포털로', route: '브라우저 → {portal}', part: 'request',
+  { id: 'issue', n: '5', title: '브라우저가 nonce 들고 포털로 자동 이동', route: '브라우저 → {portal}', part: 'request',
     key: '브라우저가 nonce를 들고 포털로 갑니다.',
     why: '포털은 이 nonce를 JWT에 넣어, 이 Assertion이 어느 로그인 시도를 위한 것인지 묶어 둡니다.' },
-  { id: 'assertion', n: '6~7', title: 'JWT 전달', route: '{portal} 서버 → books-sso', s2s: true,
+  { id: 'assertion', n: '6~7', title: '포털 서버가 JWT 전달', route: '{portal} 서버 → books-sso', s2s: true,
     key: '포털 서버가 서명한 JWT를 books-sso에 직접 보냅니다.',
     why: 'JWT가 브라우저를 거치면 주소, 방문 기록, 확장 프로그램에 남아 가로채일 수 있습니다. 서버끼리 보내 브라우저에는 보이지 않게 합니다.' },
-  { id: 'toEntry', n: '8', title: '진입 주소로 보냄', route: '{portal} → 브라우저', part: 'response',
+  { id: 'toEntry', n: '8', title: '포털이 진입 주소로 보냄', route: '{portal} → 브라우저', part: 'response',
     key: '브라우저는 토큰이 아니라 1회용 진입 주소만 받습니다.',
     why: '진입 주소는 한 번만, 짧은 시간 안에만 쓸 수 있어 새어 나가도 다른 사람이 쓰기 어렵습니다.' },
-  { id: 'enter', n: '9~10', title: '진입 주소 열기', route: '브라우저 → books-sso',
+  { id: 'enter', n: '9~10', title: '브라우저가 진입 주소 열기', route: '브라우저 → books-sso',
     key: '진입 주소를 연 브라우저가 처음 시작한 그 브라우저인지 확인합니다.',
     why: '남이 받은 진입 주소를 이 브라우저가 열면 남의 계정으로 로그인될 수 있습니다(로그인 CSRF). 쿠키의 nonce가 JWT에 담겨 온 nonce와 맞아야 통과합니다.' },
-  { id: 'oidcStart', n: '11~12', group: '2부, books-service에 로그인 (OIDC)', title: 'OIDC 로그인 시작', route: '브라우저 → books-service',
+  { id: 'oidcStart', n: '11~12', group: '2부, books-service에 로그인 (OIDC)', title: '브라우저가 OIDC 로그인 시작 주소로 자동 이동', route: '브라우저 → books-service',
     key: 'books-service가 books-sso에 "이 사람 누구인가요?"를 묻기 시작합니다.',
     why: 'books-sso에 로그인된 것과 books-service에 로그인된 것은 다릅니다. 그래서 books-service는 OIDC로 books-sso에 물어 자기 세션을 만듭니다. OIDC는 OAuth 2.0 인가 코드 흐름 위에 openid scope, nonce, ID 토큰을 더하고, ID 토큰을 어떻게 검증할지 정합니다.' },
-  { id: 'authorize', n: '13~14', title: '인가 요청', route: '브라우저 → books-sso',
+  { id: 'authorize', n: '13~14', title: '브라우저가 인가 요청', route: '브라우저 → books-sso',
     key: 'books-sso는 이미 로그인된 사용자에게 바로 인가 코드를 줍니다.',
     why: 'books-sso 세션이 이미 있어 비밀번호를 다시 묻지 않습니다. 이것이 한 번 로그인으로 여러 서비스에 들어가는 SSO입니다.' },
-  { id: 'callback', n: '15', title: '인가 코드 전달', route: '브라우저 → books-service', part: 'request',
+  { id: 'callback', n: '15', title: '브라우저가 인가 코드 전달', route: '브라우저 → books-service', part: 'request',
     key: '브라우저가 인가 코드를 books-service에 넘깁니다.',
     why: 'books-service는 state가 자기가 보낸 값과 같은지 보고, 다른 곳에서 만든 응답을 끼워 넣지 못하게 합니다.' },
-  { id: 'token', n: '16~17', title: '토큰 요청', route: 'books-service 서버 → books-sso', s2s: true,
+  { id: 'token', n: '16~17', title: 'books-service 서버가 토큰 요청', route: 'books-service 서버 → books-sso', s2s: true,
     key: '인가 코드를 토큰으로 바꿉니다.',
     why: '인가 코드는 브라우저 주소에 실려 새어 나갈 수 있습니다. 그래서 books-service만 아는 클라이언트 비밀과 code_verifier가 함께 있어야 토큰을 줍니다.' },
-  { id: 'session', n: '18', title: '세션 쿠키 발급', route: 'books-service → 브라우저', part: 'response',
+  { id: 'session', n: '18', title: 'books-service가 세션 쿠키 발급', route: 'books-service → 브라우저', part: 'response',
     key: '로그인이 끝났습니다. 브라우저에는 세션 쿠키만 남습니다.',
     why: '토큰은 서버 세션에만 두고 브라우저에는 세션 ID만 줍니다. 브라우저에서 돌아가는 스크립트가 토큰을 훔칠 수 없습니다.' },
-  { id: 'home', n: '19~20', group: '서비스 이용', title: '서비스 첫 화면', route: '브라우저 → books-service',
+  { id: 'home', n: '19~20', group: '서비스 이용', title: '브라우저가 서비스 첫 화면 요청', route: '브라우저 → books-service',
     key: '로그인한 사용자로 서비스 첫 화면을 엽니다.',
     why: '이제부터는 세션 쿠키만으로 로그인 상태가 이어집니다. 실제 서비스에서는 이미 동의한 사용자라면 여기서 바로 "내 서재"를 봅니다.' },
-  { id: 'consent', n: '21~22', title: '약관 동의', route: '브라우저 → books-service', user: true,
+  { id: 'consent', n: '21~22', title: '사용자가 약관 동의', route: '브라우저 → books-service', user: true,
     key: '전자책 서비스가 사용자에게 개인정보 처리 동의를 직접 받습니다.',
     why: '회사는 사용자가 누구인지 인증할 수 있지만, 전자책 회사가 개인정보를 처리하는 데 대한 동의는 본인만 할 수 있습니다. 실제 서비스는 처음 한 번만 묻지만, 이 시연은 매번 처음 들어온 것처럼 보이도록 로그인을 마치면 동의를 철회해 둡니다.' },
 ];
@@ -1119,7 +1119,7 @@ function startTimer() {
     const left = TICKET_SEC - Math.floor((Date.now() - ticketIssuedAt()) / 1000);
     el.classList.toggle('over', left <= 0);
     el.innerHTML = left > 0
-      ? `<b>진입 주소 남은 시간 ${mmss(left)}</b>. 9~10단계(진입 주소 열기)까지 가야 합니다.
+      ? `<b>진입 주소 남은 시간 ${mmss(left)}</b>. 9~10단계(브라우저가 진입 주소 열기)까지 가야 합니다.
         <span class="timer-note">실제 서비스는 60초 정도로 짧게 두어 새어 나간 주소가 쓰일 틈을 줄입니다.<br>이 시연은 설명을 읽을 수 있게 ${TICKET_SEC / 60}분으로 늘려 두었습니다.</span>`
       : '진입 주소가 만료됐습니다. 이대로 9~10단계로 가면 거절되는 것을 볼 수 있습니다.';
     if (left <= 0) clearInterval(timerId);
