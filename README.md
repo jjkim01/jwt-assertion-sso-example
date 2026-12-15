@@ -24,7 +24,7 @@ Java 21, Spring Boot 4, Spring Security 7, Spring Authorization Server, MySQL
 
 - **`company-portal`**: 사용자 계정과 로그인을 관리하는 고객사 포털로, 로그인한 사용자의 정보를 서명된 JWT로 보냅니다. 예제에서는 같은 코드를 설정만 바꿔 company-a, company-b 두 회사로 띄웁니다. (IdP, Identity Provider)
 - **`books-sso`**: 고객사 포털이 보낸 JWT를 검증하고 전자책 서비스 로그인으로 이어 주는 중간 인가 서버입니다. `books-service`에는 ID 토큰을 발급하는 OpenID Provider이기도 합니다. (OP)
-- **`books-service`**: 사용자가 실제로 쓰는 전자책 서비스로, `books-sso`를 거쳐 표준 OIDC로 로그인합니다.
+- **`books-service`**: 사용자가 실제로 쓰는 전자책 서비스로, `books-sso`를 거쳐 표준 OIDC로 로그인합니다. (RP)
 - **`sso-demo`**: 로그인 흐름을 단계별로 보여 주는 시연 서비스입니다. 브라우저 역할을 하며 세 서비스에 실제 요청을 보냅니다.
 
 ## 주요 구현
@@ -52,7 +52,7 @@ sequenceDiagram
   participant U as 사용자 브라우저
   participant P as IdP<br/>company-portal
   participant S as OP<br/>books-sso
-  participant B as 서비스<br/>books-service
+  participant B as RP<br/>books-service
   U->>P: 1. 포털 로그인
   rect rgba(31, 95, 214, 0.08)
   Note over U,B: 1부: 회사 포털이 사용자를 인증하고 JWT Assertion 발급 (직접 구현)
