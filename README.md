@@ -53,34 +53,34 @@ sequenceDiagram
   participant P as IdP<br/>company-portal
   participant S as OP<br/>books-sso
   participant B as RP<br/>books-service
-  U->>P: 1. 포털 로그인
-  P-->>U: 2. 포털 첫 화면 (전자책 바로가기 버튼)
+  U->>P: 1. 사용자가 포털에 로그인
+  P-->>U: 2. 포털이 첫 화면을 보여 줌 (전자책 바로가기 버튼)
   rect rgba(31, 95, 214, 0.08)
-  Note over U,B: 1부. 회사 포털이 서명한 JWT로 books-sso에 로그인
-  U->>S: 3. 바로가기 클릭 (/sso/start)
-  S-->>U: 4. nonce를 쿠키에 심고 company-portal로 보냄
-  U->>P: 5. nonce를 들고 company-portal의 /sso/issue로 이동
-  P->>S: 6. 서명한 JWT를 /sso/assertion으로 전송 (서버 간)
-  S-->>P: 7. 1회용 진입 주소 응답
-  P-->>U: 8. 진입 주소로 보냄
-  U->>S: 9. 진입 주소 열기 (쿠키의 nonce와 JWT의 nonce 대조)
-  S-->>U: 10. books-sso에 로그인하고 books-service로 보냄
+  Note over U,B: 1부. books-sso에 로그인 (회사 포털이 서명한 JWT를 books-sso가 검증)
+  U->>S: 3. 사용자가 전자책 바로가기 클릭 (/sso/start)
+  S-->>U: 4. books-sso가 nonce를 쿠키에 심고 포털로 보냄
+  U->>P: 5. 브라우저가 nonce를 들고 포털 /sso/issue로 자동 이동
+  P->>S: 6. 포털 서버가 서명한 JWT를 /sso/assertion으로 전송 (서버 간)
+  S-->>P: 7. books-sso가 1회용 진입 주소를 응답 (서버 간)
+  P-->>U: 8. 포털이 브라우저를 진입 주소로 보냄
+  U->>S: 9. 브라우저가 진입 주소를 자동으로 엶 (쿠키와 JWT의 nonce 대조)
+  S-->>U: 10. books-sso가 로그인 처리 후 books-service로 보냄
   end
   rect rgba(11, 122, 111, 0.08)
-  Note over U,B: 2부. OAuth 2.0 인가 코드 흐름과 OIDC로 books-service에 로그인
-  U->>B: 11. 로그인 시작
-  B-->>U: 12. state, nonce, PKCE 값을 담아 books-sso로 보냄
-  U->>S: 13. 인가 요청 (이미 로그인되어 화면 없이 인가 코드 발급)
-  S-->>U: 14. 인가 코드를 담아 books-service로 보냄
-  U->>B: 15. 인가 코드 전달
-  B->>S: 16. 인가 코드로 ID 토큰과 액세스 토큰 요청 (서버 간)
-  S-->>B: 17. ID 토큰과 액세스 토큰 응답
-  B-->>U: 18. 세션 쿠키를 심고 첫 화면으로 보냄
+  Note over U,B: 2부. books-service에 로그인 (books-sso가 발급한 ID 토큰을 books-service가 검증, OIDC)
+  U->>B: 11. 브라우저가 books-service 로그인 시작 주소로 자동 이동
+  B-->>U: 12. books-service가 state, nonce, PKCE 값을 담아 books-sso로 보냄
+  U->>S: 13. 브라우저가 인가 요청 (이미 로그인되어 화면 없이 인가 코드 발급)
+  S-->>U: 14. books-sso가 인가 코드를 담아 books-service로 보냄
+  U->>B: 15. 브라우저가 인가 코드를 자동으로 전달
+  B->>S: 16. books-service 서버가 인가 코드로 토큰 요청 (서버 간)
+  S-->>B: 17. books-sso가 ID 토큰과 액세스 토큰을 응답 (서버 간)
+  B-->>U: 18. books-service가 세션 쿠키를 심고 첫 화면으로 보냄
   end
-  U->>B: 19. 서비스 첫 화면 요청
-  B-->>U: 20. 처음 온 사용자는 약관 동의 화면으로 보냄
-  U->>B: 21. 약관 동의
-  B-->>U: 22. 내 서재 화면으로 보냄
+  U->>B: 19. 브라우저가 첫 화면을 자동으로 요청
+  B-->>U: 20. books-service가 처음 온 사용자를 약관 동의 화면으로 보냄
+  U->>B: 21. 사용자가 약관에 동의
+  B-->>U: 22. books-service가 내 서재 화면으로 보냄
 ```
 
 실선은 요청, 점선은 응답이고 번호는 일어나는 순서입니다. 시연 화면은 요청과 응답 한 쌍을 한 단계로 보여 주며, 단계마다 이 번호를 함께 적습니다(예: 진입 주소 열기는 9~10).
