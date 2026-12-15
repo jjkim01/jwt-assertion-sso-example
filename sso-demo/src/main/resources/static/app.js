@@ -66,7 +66,7 @@ const STEPS = [
   { id: 'login', n: '1~2', group: '준비', title: '포털 로그인', route: '브라우저 → {portal}', user: true,
     key: '사용자가 회사 포털에 로그인합니다.',
     why: '포털이 사용자를 인증해야 그 사용자의 JWT Assertion을 발급할 수 있습니다. 이 로그인 하나로 바깥 서비스까지 들어가는 것이 목표입니다.' },
-  { id: 'start', n: '3~4', group: '1부, 회사 포털이 인증하고 JWT Assertion 발급', title: '전자책 바로가기 클릭', route: '브라우저 → books-sso', user: true,
+  { id: 'start', n: '3~4', group: '1부, books-sso에 로그인', title: '전자책 바로가기 클릭', route: '브라우저 → books-sso', user: true,
     key: 'books-sso는 1회용 nonce를 만들어 포털로 가는 주소와 브라우저 쿠키, 두 곳에 똑같이 넣습니다.',
     why: '두 곳에 같은 값을 두면, 나중에 진입 주소를 연 브라우저가 이 흐름을 시작한 그 브라우저인지 맞춰 볼 수 있습니다(9~10단계).' },
   { id: 'issue', n: '5', title: 'nonce 들고 포털로', route: '브라우저 → {portal}', part: 'request',
@@ -81,7 +81,7 @@ const STEPS = [
   { id: 'enter', n: '9~10', title: '진입 주소 열기', route: '브라우저 → books-sso',
     key: '진입 주소를 연 브라우저가 처음 시작한 그 브라우저인지 확인합니다.',
     why: '남이 받은 진입 주소를 이 브라우저가 열면 남의 계정으로 로그인될 수 있습니다(로그인 CSRF). 쿠키의 nonce가 JWT에 담겨 온 nonce와 맞아야 통과합니다.' },
-  { id: 'oidcStart', n: '11~12', group: '2부, 전자책 서비스에 로그인 (OIDC)', title: 'OIDC 로그인 시작', route: '브라우저 → books-service',
+  { id: 'oidcStart', n: '11~12', group: '2부, books-service에 로그인 (OIDC)', title: 'OIDC 로그인 시작', route: '브라우저 → books-service',
     key: 'books-service가 books-sso에 "이 사람 누구인가요?"를 묻기 시작합니다.',
     why: 'books-sso에 로그인된 것과 books-service에 로그인된 것은 다릅니다. 그래서 books-service는 OIDC로 books-sso에 물어 자기 세션을 만듭니다. OIDC는 OAuth 2.0 인가 코드 흐름 위에 openid scope, nonce, ID 토큰을 더하고, ID 토큰을 어떻게 검증할지 정합니다.' },
   { id: 'authorize', n: '13~14', title: '인가 요청', route: '브라우저 → books-sso',
@@ -456,10 +456,10 @@ function bigPictureHtml() {
       ${actor('books-service', '전자책 서비스. 회사가 아니라 books-sso에만 "누구인가"를 묻습니다.')}
     </div>
     <ol class="parts">
-      <li><div class="part-name">1부, 회사 포털이 인증하고 JWT Assertion 발급 <small>3~10단계</small></div>
+      <li><div class="part-name">1부, books-sso에 로그인 <small>3~10단계</small></div>
         <div class="lane"><span>회사 포털</span><i>서명한 JWT: "우리 사용자 E1024입니다" →</i><span>books-sso</span></div>
         <p>결과: books-sso에 로그인됩니다. 브라우저는 JWT를 보지 못하고, 1회용 진입 주소만 받습니다.</p></li>
-      <li><div class="part-name">2부, 전자책 서비스에 로그인 <small>OIDC, 11~18단계</small></div>
+      <li><div class="part-name">2부, books-service에 로그인 <small>OIDC, 11~18단계</small></div>
         <div class="lane"><span>books-service</span><i>"이 사람 누구인가요?" ↔ ID 토큰</i><span>books-sso</span></div>
         <p>결과: books-service에 로그인됩니다. books-sso에 이미 로그인되어 있어 비밀번호를 다시 묻지 않습니다.</p>
         <p>OAuth 2.0 인가 코드 흐름 위에 ${stdTag('oidc')}가 openid scope, nonce, ID 토큰을 더하고, ID 토큰을 어떻게 검증할지 정합니다.</p></li>
