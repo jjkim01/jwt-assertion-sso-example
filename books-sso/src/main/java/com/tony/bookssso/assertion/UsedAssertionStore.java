@@ -36,10 +36,13 @@ public class UsedAssertionStore {
 	}
 
 	/**
-	 * 만료된 JWT는 exp 검사에서 걸리므로 jti 기록을 지워도 된다.
+	 * exp 검사는 시계 오차만큼 늦게 만료로 보므로, 그 시간까지 지난 jti 기록만 지운다. 더 일찍 지우면 아직 받아 주는
+	 * JWT를 다시 쓸 수 있다.
 	 */
 	public int deleteExpired(Instant now) {
-		return jdbc.sql("DELETE FROM used_assertion WHERE expires_at < ?").param(now).update();
+		return jdbc.sql("DELETE FROM used_assertion WHERE expires_at < ?")
+				.param(now.minus(AssertionVerifier.CLOCK_SKEW))
+				.update();
 	}
 
 }

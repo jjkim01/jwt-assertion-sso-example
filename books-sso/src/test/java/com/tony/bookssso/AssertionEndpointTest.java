@@ -1,6 +1,7 @@
 package com.tony.bookssso;
 
 import com.nimbusds.jose.jwk.RSAKey;
+import com.tony.bookssso.assertion.UsedAssertionStore;
 import com.tony.bookssso.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +25,9 @@ class AssertionEndpointTest extends IntegrationTest {
 
 	@Autowired
 	MockMvc mvc;
+
+	@Autowired
+	UsedAssertionStore usedAssertions;
 
 	@Test
 	void returnsAOneTimeEntryUrlForAValidJwt() throws Exception {
@@ -66,6 +70,17 @@ class AssertionEndpointTest extends IntegrationTest {
 	void rejectsTheSameJwtSentTwice() throws Exception {
 		String jwt = companyAEmployee().sign();
 		send(jwt).andExpect(status().isOk());
+
+		expectRejected(jwt, "replayed");
+	}
+
+	@Test
+	void keepsTheJtiOfAJwtStillAcceptedWithinTheClockSkewAfterCleanup() throws Exception {
+		// exp가 지났어도 시계 오차 10초 안이면 받는다. 그동안 jti 기록이 지워지면 같은 JWT를 다시 쓸 수 있다
+		String jwt = companyAEmployee().expiresAt(Instant.now().minusSeconds(5)).sign();
+		send(jwt).andExpect(status().isOk());
+
+		usedAssertions.deleteExpired(Instant.now());
 
 		expectRejected(jwt, "replayed");
 	}
