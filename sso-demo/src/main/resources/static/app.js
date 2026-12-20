@@ -60,7 +60,7 @@ const CHECK_NAMES = {
   replayed: 'jti 재사용 검증', malformed: '형식 검증',
 };
 
-/* n: README 흐름도의 화살표 번호. 시연의 한 단계는 요청과 응답 한 쌍이라 번호 둘을 묶는다.
+/* n: README 흐름도의 화살표 번호. 한 단계에서 요청과 응답을 함께 보여 줄 때는 번호 둘을 묶는다.
  * key: 이 단계에서 일어나는 일을 한 문장으로. 단계 화면에서 제목 바로 아래에 크게 보인다. why: 그렇게 하는 이유 */
 const STEPS = [
   { id: 'login', n: '1~2', group: '준비', title: '사용자가 포털에 로그인', route: '브라우저 → {portal}', user: true,
@@ -94,8 +94,8 @@ const STEPS = [
     key: '인가 코드를 토큰으로 바꿉니다.',
     why: '인가 코드는 브라우저 주소에 실려 새어 나갈 수 있습니다. 그래서 books-service만 아는 클라이언트 비밀과 code_verifier가 함께 있어야 토큰을 줍니다.' },
   { id: 'session', n: '18', title: 'books-service가 세션 쿠키 발급', route: 'books-service → 브라우저', part: 'response',
-    key: '로그인이 끝났습니다. 브라우저에는 세션 쿠키만 남습니다.',
-    why: '토큰은 서버 세션에만 두고 브라우저에는 세션 ID만 줍니다. 브라우저에서 돌아가는 스크립트가 토큰을 훔칠 수 없습니다.' },
+    key: '로그인이 끝났습니다. books-service가 브라우저에 세션 쿠키를 줍니다.',
+    why: '실제 서비스에서는 토큰을 서버에 두고 브라우저에는 세션 ID만 줍니다. 이 시연에서는 학습을 위해 예제 토큰을 화면에 보여 줍니다.' },
   { id: 'home', n: '19~20', group: '서비스 이용', title: '브라우저가 서비스 첫 화면 요청', route: '브라우저 → books-service',
     key: '로그인한 사용자로 서비스 첫 화면을 엽니다.',
     why: '이제부터는 세션 쿠키만으로 로그인 상태가 이어집니다. 실제 서비스에서는 이미 동의한 사용자라면 여기서 바로 "내 서재"를 봅니다.' },
@@ -464,7 +464,7 @@ function bigPictureHtml() {
         <p>결과: books-service에 로그인됩니다. books-sso에 이미 로그인되어 있어 비밀번호를 다시 묻지 않습니다.</p>
         <p>OAuth 2.0 인가 코드 흐름 위에 ${stdTag('oidc')}가 openid scope, nonce, ID 토큰을 더하고, ID 토큰을 어떻게 검증할지 정합니다.</p></li>
     </ol>
-    <figcaption>왜 둘로 나누나요? books-service는 회사마다 연동하지 않고 books-sso 하나만 믿습니다. 회사가 늘어도 books-service는 바뀌지 않고, books-sso에 회사의 공개키만 등록하면 됩니다.</figcaption>
+    <figcaption>왜 둘로 나누나요? books-service는 회사마다 연동하지 않고 books-sso 하나만 믿습니다. 회사가 늘어도 books-service는 바뀌지 않고, books-sso에 그 회사의 연동 정보(회사 코드, 발급자 이름, 공개키 주소, 서명 요청 주소)를 등록하면 됩니다.</figcaption>
   </figure>`;
 }
 
@@ -485,7 +485,7 @@ function renderStart() {
   $('#main').innerHTML = `<section class="intro">
     <h2>회사 포털에서 전자책 서비스로, 다시 로그인하지 않고 들어가기</h2>
     <p class="scenario-line">사용자가 직접 하는 일은 셋뿐입니다. <b>① 포털에 로그인</b> → <b>② "전자책 바로가기" 클릭</b> → <b>③ 약관 동의</b>. 나머지는 브라우저가 알아서 이동하며 일어납니다.</p>
-    <p>사용자를 고르면 사번과 비밀번호를 넣은 포털 로그인 화면에서 시작합니다. 이후로는 아래 버튼을 누를 때마다 실제 요청을 하나씩 보냅니다.</p>
+    <p>사용자를 고르면 사번과 비밀번호를 넣은 포털 로그인 화면에서 시작합니다. 아래 버튼을 누를 때마다 실제로 오간 요청과 응답을 한 단계씩 따라갈 수 있습니다.</p>
     ${S.error ? `<div class="banner bad">${esc(S.error)}</div>` : ''}
     ${S.portalError ? `<div class="banner bad">포털 목록을 받지 못했습니다: ${esc(S.portalError)} <button class="btn" id="retry">다시 시도</button></div>` : ''}
     ${S.portals ? groups : (S.portalError ? '' : '<p class="muted">포털에서 사용자 목록을 받는 중…</p>')}
@@ -493,6 +493,7 @@ function renderStart() {
     <h2 class="more-title">시작하기 전에 알아 두면 좋은 것</h2>
     ${bigPictureHtml()}
     <ul class="notes">
+      <li>이 시연은 로컬에서 실행하는 학습용 예제입니다. 실제 계정이나 운영 키는 사용하지 마세요.</li>
       <li>회사를 바꿔도 로그인 흐름은 같습니다. 달라지는 것은 사용자가 로그인하는 포털, JWT의 발급자(iss)와 서명 키, 그리고 books-sso 계정입니다. 그래서 사번이 같은 E1024라도 company-a와 company-b는 다른 계정이 됩니다.</li>
       <li>요청과 응답은 이 화면이 꾸민 값이 아니라 세 서비스가 실제로 주고받은 내용입니다.</li>
       <li>JWT 전달, 진입 주소 단계에서는 공격을 직접 보내 어느 검증에서 막히는지 볼 수 있습니다.</li>
@@ -680,7 +681,7 @@ function checks(id) {
         info('aud가 books-sso의 이 주소여야 합니다.', { tab: 'jwt', claim: 'aud' });
         // books-sso는 iat를 보지 않고, 받은 시각 기준으로 exp가 60초(시계 오차 10초 허용) 안인지만 본다
         const received = timeOf(s);
-        ok(!received || t.claims.exp * 1000 - received <= 70_000, 'exp는 받은 때부터 60초 안이어야 합니다.', { tab: 'jwt', claim: 'exp' });
+        ok(!received || t.claims.exp * 1000 - received <= 70_000, 'exp는 JWT를 받은 시각부터 60초 이내여야 합니다. 서버 간 시계 오차는 10초까지 허용합니다.', { tab: 'jwt', claim: 'exp' });
         info('jti가 이미 쓴 값이면 거절합니다. 포털은 JWT마다 새 값을 넣습니다.', { tab: 'jwt', claim: 'jti' });
         ok(t.claims.nonce === startNonce, 'nonce는 3~4단계에서 만든 값과 같습니다. 9~10단계에서 쿠키와 맞춰 보려고 보관합니다.', { tab: 'jwt', claim: 'nonce' });
       }
@@ -1159,7 +1160,7 @@ function renderStep() {
     ${step.why ? `<p class="why"><b>왜?</b> ${gloss(step.why)}</p>` : ''}
     ${timerHtml(step)}
     ${checkItems && !S.armed ? `<ol class="checks">${checkItems}</ol>` : ''}
-    ${finished ? `<div class="done-box"><h3>로그인 완료</h3><p>${esc(S.run.employee.name)}님이 전자책 서비스 "내 서재"에 들어왔습니다. 브라우저에는 세션 쿠키만 있고, 토큰은 서버에만 있습니다.</p>
+    ${finished ? `<div class="done-box"><h3>로그인 완료</h3><p>${esc(S.run.employee.name)}님이 전자책 서비스 "내 서재"에 들어왔습니다. 실제 서비스에서는 토큰을 서버에만 두지만, 이 시연에서는 예제 토큰을 화면에서 볼 수 있습니다.</p>
       <button type="button" class="btn" data-again="same">같은 사용자로 다시 해 보기</button>
       <button type="button" class="btn" data-again="other">다른 사용자로 해 보기</button></div>` : ''}
     ${navHtml()}
