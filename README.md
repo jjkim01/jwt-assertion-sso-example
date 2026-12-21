@@ -10,7 +10,7 @@ SSO는 브라우저와 서버 사이를 오가는 과정이 눈에 보이지 않
 
 가운데는 그 단계에서 사용자 브라우저에 보이는 화면, 오른쪽은 실제로 오간 요청, 응답, 쿠키, JWT입니다.
 
-개발 과정과 설계 판단은 블로그 글(공개 후 링크 추가)에 정리했습니다.
+개발 과정과 설계 판단은 블로그 글 [**SSO 처리 흐름을 한 단계씩 보면서 이해하는 도구 만들기 (feat. JWT Assertion, OIDC)**](https://velog.io/@jjkim/SSO-%EC%B2%98%EB%A6%AC-%ED%9D%90%EB%A6%84%EC%9D%84-%ED%95%9C-%EB%8B%A8%EA%B3%84%EC%94%A9-%EB%B3%B4%EB%A9%B4%EC%84%9C-%EC%9D%B4%ED%95%B4%ED%95%98%EB%8A%94-%EB%8F%84%EA%B5%AC-%EB%A7%8C%EB%93%A4%EA%B8%B0-feat.-JWT-Assertion-OIDC)에 정리했습니다.
 
 ## 주요 기술
 
